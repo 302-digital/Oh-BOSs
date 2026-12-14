@@ -1,0 +1,3 @@
+addons/*/*/i18n/*
+addons/*/*/data/*
+addons/*/*/demo/*

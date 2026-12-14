@@ -1,0 +1,25 @@
+[[layer]]
+name = "base"
+directory = "addons/base"
+allow_same_layer = true
+forbidden_depends = [
+  "sale",
+  "sale_*",
+  "website_sale*",
+  "crm",
+  "stock",
+  "point_of_sale",
+  "mail_gateway*",
+]
+
+[[layer]]
+name = "common"
+directory = "addons/common"
+allow_same_layer = true
+forbidden_depends = []
+
+[[layer]]
+name = "niche"
+directory = "addons/niche"
+allow_same_layer = false
+forbidden_depends = []
