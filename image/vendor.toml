@@ -1,0 +1,20 @@
+[[repo]]
+name = "web"
+url = "https://github.com/OCA/web.git"
+branch = "19.0"
+commit = "c7374a8c17a7764808a776cce2fe30976de5de3e"
+modules = ["web_responsive"]
+
+[[repo]]
+name = "mail"
+url = "https://github.com/OCA/mail.git"
+branch = "19.0"
+commit = "4de37a27106eec9d26d64cc3c7fea19b99038cb3"
+modules = ["mail_gateway", "mail_gateway_telegram"]
+
+[[repo]]
+name = "knowledge"
+url = "https://github.com/OCA/knowledge.git"
+branch = "19.0"
+commit = "ac36841cddcdbdd75955886a1ab2618e8add62b1"
+modules = ["document_knowledge", "document_page"]
