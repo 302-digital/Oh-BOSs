@@ -21,7 +21,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+_SHA_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 
 
 def _run(cmd: list[str], cwd: Path) -> str:
@@ -42,7 +42,10 @@ def _load_manifest(path: Path) -> list[dict]:
     for repo in repos:
         commit = repo.get("commit", "")
         if not _SHA_RE.match(commit):
-            raise SystemExit(f"repo '{repo['name']}': commit '{commit}' is not a 40-hex SHA")
+            raise SystemExit(
+                f"repo '{repo['name']}': commit '{commit}' is not a 40-hex SHA-1 "
+                "or a 64-hex SHA-256"
+            )
         if not repo.get("modules"):
             raise SystemExit(f"repo '{repo['name']}': modules list is empty")
     return repos
@@ -68,7 +71,8 @@ def _fetch_repo(repo: dict, dest: Path) -> list[dict]:
     repo_dest.mkdir(parents=True)
 
     try:
-        _run(["git", "init", "-q"], repo_dest)
+        object_format = "sha256" if len(commit) == 64 else "sha1"
+        _run(["git", "init", "-q", f"--object-format={object_format}"], repo_dest)
         _run(["git", "remote", "add", "origin", url], repo_dest)
         _run(["git", "sparse-checkout", "init", "--cone"], repo_dest)
         _run(["git", "sparse-checkout", "set", *modules], repo_dest)

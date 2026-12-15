@@ -18,3 +18,10 @@ url = "https://github.com/OCA/knowledge.git"
 branch = "19.0"
 commit = "ac36841cddcdbdd75955886a1ab2618e8add62b1"
 modules = ["document_knowledge", "document_page"]
+
+[[repo]]
+name = "l10n_az"
+url = "https://github.com/302-digital/odoo-l10n-az.git"
+branch = "19.0"
+commit = "8693fda4ef33fa2c8d12314881d9af9c18f97ef24f2039a7f98466e59225503b"
+modules = ["l10n_aze"]

@@ -78,11 +78,14 @@ def test_empty_modules_fails(tmp_path):
     assert result.returncode != 0
 
 
-@pytest.fixture
-def local_remote(tmp_path):
+def _make_remote(tmp_path: Path, object_format: str) -> tuple[str, str]:
     remote = tmp_path / "remote.git"
     remote.mkdir()
-    subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "init", "--bare", f"--object-format={object_format}", str(remote)],
+        check=True,
+        capture_output=True,
+    )
     subprocess.run(
         ["git", "config", "uploadpack.allowFilter", "true"],
         cwd=remote,
@@ -98,7 +101,11 @@ def local_remote(tmp_path):
 
     work = tmp_path / "work"
     work.mkdir()
-    subprocess.run(["git", "init", str(work)], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "init", f"--object-format={object_format}", str(work)],
+        check=True,
+        capture_output=True,
+    )
     subprocess.run(
         ["git", "config", "user.email", "t@t.com"], cwd=work, check=True, capture_output=True
     )
@@ -135,6 +142,16 @@ def local_remote(tmp_path):
     ).stdout.strip()
 
     return f"file://{remote}", commit
+
+
+@pytest.fixture
+def local_remote(tmp_path):
+    return _make_remote(tmp_path, "sha1")
+
+
+@pytest.fixture
+def local_remote_sha256(tmp_path):
+    return _make_remote(tmp_path, "sha256")
 
 
 def test_end_to_end_fetch(tmp_path, local_remote):
@@ -190,3 +207,79 @@ def test_commit_mismatch_fails(tmp_path, local_remote):
     dest = tmp_path / "dest"
     result = _run(manifest, dest)
     assert result.returncode != 0
+
+
+def test_sha256_commit_accepted_by_manifest_check(tmp_path):
+    manifest = tmp_path / "vendor.toml"
+    _write_manifest(
+        manifest,
+        [
+            {
+                "name": "az",
+                "url": "file:///nonexistent",
+                "branch": "19.0",
+                "commit": "c" * 64,
+                "modules": ["l10n_aze"],
+            }
+        ],
+    )
+    result = _run(manifest, tmp_path / "dest")
+    assert result.returncode != 0
+    assert "not a 40-hex" not in result.stderr
+
+
+@pytest.mark.parametrize("commit", ["d" * 39, "d" * 41, "d" * 63, "d" * 65, "D" * 40])
+def test_wrong_length_or_case_rejected(tmp_path, commit):
+    manifest = tmp_path / "vendor.toml"
+    _write_manifest(
+        manifest,
+        [{"name": "x", "url": "u", "branch": "19.0", "commit": commit, "modules": ["m"]}],
+    )
+    result = _run(manifest, tmp_path / "dest")
+    assert result.returncode != 0
+    assert "64-hex SHA-256" in result.stderr
+
+
+def test_end_to_end_fetch_sha256(tmp_path, local_remote_sha256):
+    url, commit = local_remote_sha256
+    assert len(commit) == 64
+    manifest = tmp_path / "vendor.toml"
+    _write_manifest(
+        manifest,
+        [
+            {
+                "name": "web",
+                "url": url,
+                "branch": "19.0",
+                "commit": commit,
+                "modules": ["web_responsive"],
+            }
+        ],
+    )
+    dest = tmp_path / "dest"
+    result = _run(manifest, dest)
+    assert result.returncode == 0, result.stderr
+    assert (dest / "web" / "web_responsive" / "__manifest__.py").exists()
+    assert not (dest / "web" / ".git").exists()
+    entry = json.loads((dest / "THIRD_PARTY.json").read_text())[0]
+    assert entry["commit"] == commit
+
+
+def test_sha256_commit_mismatch_fails(tmp_path, local_remote_sha256):
+    url, _commit = local_remote_sha256
+    manifest = tmp_path / "vendor.toml"
+    _write_manifest(
+        manifest,
+        [
+            {
+                "name": "web",
+                "url": url,
+                "branch": "19.0",
+                "commit": "0" * 64,
+                "modules": ["web_responsive"],
+            }
+        ],
+    )
+    result = _run(manifest, tmp_path / "dest")
+    assert result.returncode != 0
+    assert not (tmp_path / "dest" / "web").exists()
