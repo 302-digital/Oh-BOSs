@@ -1,0 +1,15 @@
+.o_main_navbar {
+    --NavBar-entry-color: #{$ohb-on-primary};
+    --NavBar-entry-color--hover: #{$ohb-on-primary};
+    --NavBar-entry-backgroundColor--hover: #{$ohb-primary-hover};
+    --NavBar-entry-color--active: #{$ohb-on-primary};
+    --NavBar-entry-backgroundColor--active: #{$ohb-primary-active};
+}
+
+.o_ohb_navbar_logo img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    border-radius: 0.375rem;
+    background-color: $ohb-card;
+}

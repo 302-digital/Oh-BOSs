@@ -1,0 +1,21 @@
+$ohb-tokens: (
+    "primary": $ohb-primary,
+    "on-primary": $ohb-on-primary,
+    "link": $ohb-link,
+    "page": $ohb-page,
+    "card": $ohb-card,
+    "secondary": $ohb-secondary,
+    "accent": $ohb-accent,
+    "active-bg": $ohb-active-bg,
+    "active-text": $ohb-active-text,
+    "ink": $ohb-ink,
+    "muted": $ohb-muted,
+    "control-border": $ohb-control-border,
+);
+
+:root {
+    @each $name, $value in $ohb-tokens {
+        --ohb-#{$name}: #{$value};
+        --ohb-#{$name}-rgb: #{red($value)}, #{green($value)}, #{blue($value)};
+    }
+}

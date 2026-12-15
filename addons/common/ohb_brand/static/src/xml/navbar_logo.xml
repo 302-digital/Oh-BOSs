@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ohb_brand.NavbarLogo">
+        <div class="o_ohb_navbar_logo d-none d-md-flex align-items-center px-2">
+            <img t-att-src="logo" t-att-alt="name" t-att-title="name"/>
+        </div>
+    </t>
+</templates>
