@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="ohb_sales_screen.SalesScreen">
+    <div class="o_action o_ohb_sales_screen">
+        <Layout display="display">
+            <div class="o_ohb_ss_body">
+                <div t-if="state.error" class="alert alert-warning o_ohb_ss_error" role="alert">
+                    <p class="mb-2" t-esc="state.error"/>
+                    <button type="button" class="btn btn-primary o_ohb_ss_retry"
+                            t-att-disabled="state.loading" t-on-click="() => this.load()">Retry</button>
+                </div>
+                <div t-elif="!state.data" class="o_ohb_ss_skeleton" aria-busy="true">
+                    <p class="text-muted">Loading...</p>
+                    <div class="o_ohb_ss_tiles">
+                        <div class="o_ohb_ss_card o_ohb_ss_placeholder"/>
+                        <div class="o_ohb_ss_card o_ohb_ss_placeholder"/>
+                        <div class="o_ohb_ss_card o_ohb_ss_placeholder"/>
+                    </div>
+                </div>
+                <t t-else="">
+                    <t t-set="d" t-value="state.data"/>
+                    <div class="o_ohb_ss_content" t-att-class="{'o_ohb_ss_busy': state.loading}"
+                         t-att-aria-busy="state.loading ? 'true' : 'false'">
+                        <div class="o_ohb_ss_head text-muted">
+                            <span class="o_ohb_ss_company" t-esc="d.company.name"/>
+                            <span class="o_ohb_ss_range" t-esc="periodText"/>
+                        </div>
+
+                        <div class="o_ohb_ss_tiles" role="group" aria-label="Period">
+                            <t t-foreach="periods" t-as="p" t-key="p.key">
+                                <button type="button" class="o_ohb_ss_card o_ohb_ss_tile"
+                                        t-att-class="{'o_ohb_ss_tile_active': state.period === p.key}"
+                                        t-att-aria-pressed="state.period === p.key ? 'true' : 'false'"
+                                        t-on-click="() => this.load(p.key)">
+                                    <span class="o_ohb_ss_label" t-esc="p.label"/>
+                                    <span class="o_ohb_ss_amount" t-esc="money(d.revenue[p.key].amount)"/>
+                                    <span class="o_ohb_ss_sub">
+                                        <t t-esc="d.revenue[p.key].order_count"/> orders
+                                    </span>
+                                </button>
+                            </t>
+                        </div>
+
+                        <div class="o_ohb_ss_kpis">
+                            <button type="button" class="o_ohb_ss_card o_ohb_ss_kpi"
+                                    t-on-click="() => this.openOrders(labels.orders, d.orders.domain)">
+                                <span class="o_ohb_ss_label">Orders</span>
+                                <span class="o_ohb_ss_value" t-esc="d.orders.count"/>
+                                <span class="o_ohb_ss_sub">
+                                    Average <t t-esc="money(d.orders.average)"/>
+                                </span>
+                            </button>
+                            <button type="button" class="o_ohb_ss_card o_ohb_ss_kpi"
+                                    t-on-click="() => this.openOrders(labels.carts, d.carts.domain)">
+                                <span class="o_ohb_ss_label">Open carts</span>
+                                <span class="o_ohb_ss_value" t-esc="d.carts.count"/>
+                                <span class="o_ohb_ss_sub" t-esc="money(d.carts.amount)"/>
+                            </button>
+                        </div>
+
+                        <div class="o_ohb_ss_grid">
+                            <section class="o_ohb_ss_card o_ohb_ss_block o_ohb_ss_top_products">
+                                <h3>Top products</h3>
+                                <p t-if="!d.top_products.length" class="o_ohb_ss_empty text-muted">No orders in this period</p>
+                                <button t-foreach="d.top_products" t-as="row" t-key="row.product_id"
+                                        type="button" class="o_ohb_ss_row"
+                                        t-on-click="() => this.openOrders(row.name, row.domain)">
+                                    <span class="o_ohb_ss_name" t-esc="row.name"/>
+                                    <span class="o_ohb_ss_num">
+                                        <span class="text-muted"><t t-esc="quantity(row.qty)"/> <t t-esc="row.uom"/></span>
+                                        <b t-esc="money(row.revenue)"/>
+                                    </span>
+                                </button>
+                            </section>
+
+                            <section class="o_ohb_ss_card o_ohb_ss_block o_ohb_ss_sources">
+                                <h3>Orders by source</h3>
+                                <p t-if="!d.sources.length" class="o_ohb_ss_empty text-muted">No orders in this period</p>
+                                <button t-foreach="d.sources" t-as="row" t-key="row_index"
+                                        type="button" class="o_ohb_ss_row"
+                                        t-on-click="() => this.openOrders(row.name, row.domain)">
+                                    <span class="o_ohb_ss_name" t-esc="row.name"/>
+                                    <span class="o_ohb_ss_num">
+                                        <span class="text-muted" t-esc="row.count"/>
+                                        <b t-esc="money(row.revenue)"/>
+                                    </span>
+                                </button>
+                            </section>
+
+                            <section class="o_ohb_ss_card o_ohb_ss_block o_ohb_ss_funnel">
+                                <h3>Bot funnel</h3>
+                                <p t-if="!d.funnel.available" class="o_ohb_ss_empty text-muted">The bot is not connected yet</p>
+                                <t t-else="">
+                                    <button t-foreach="d.funnel.steps" t-as="step" t-key="step.key"
+                                            type="button" class="o_ohb_ss_row"
+                                            t-att-disabled="!step.domain"
+                                            t-on-click="() => this.openLeads(step)">
+                                        <span class="o_ohb_ss_name" t-esc="funnelLabels[step.key]"/>
+                                        <span class="o_ohb_ss_num">
+                                            <b t-esc="step.count"/>
+                                            <span class="text-muted" t-esc="step.percent + '%'"/>
+                                        </span>
+                                        <span class="o_ohb_ss_bar"><span t-att-style="barWidth(step.percent)"/></span>
+                                    </button>
+                                </t>
+                            </section>
+
+                            <section class="o_ohb_ss_card o_ohb_ss_block o_ohb_ss_stock">
+                                <h3>Low stock</h3>
+                                <p class="o_ohb_ss_stock_summary text-muted small">
+                                    <span>Out of stock: <b t-esc="d.stock.out_count"/></span>
+                                    <span>Running low: <b t-esc="d.stock.low_count"/></span>
+                                    <span>Products: <b t-esc="d.stock.total"/></span>
+                                </p>
+                                <p t-if="!d.stock.rows.length" class="o_ohb_ss_empty text-muted">Nothing is running low</p>
+                                <button t-foreach="d.stock.rows" t-as="row" t-key="row.product_id"
+                                        type="button" t-att-class="'o_ohb_ss_row o_ohb_ss_level_' + row.level"
+                                        t-on-click="() => this.openProduct(row)">
+                                    <span class="o_ohb_ss_name" t-esc="row.name"/>
+                                    <span class="o_ohb_ss_num">
+                                        <b><t t-esc="quantity(row.qty)"/> <t t-esc="row.uom"/></b>
+                                    </span>
+                                </button>
+                            </section>
+                        </div>
+                    </div>
+                </t>
+            </div>
+        </Layout>
+    </div>
+</t>
+
+</templates>
