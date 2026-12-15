@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="module_category_ohb_shop" model="ir.module.category">
+        <field name="name">Shop</field>
+        <field name="description">Shop role assigned to each user</field>
+        <field name="sequence">1</field>
+    </record>
+
+    <record id="privilege_ohb_shop_role" model="res.groups.privilege">
+        <field name="name">Shop role</field>
+        <field name="category_id" ref="module_category_ohb_shop"/>
+        <field name="sequence">1</field>
+    </record>
+
+    <record id="group_ohb_manager" model="res.groups">
+        <field name="name">Manager</field>
+        <field name="sequence">10</field>
+        <field name="privilege_id" ref="privilege_ohb_shop_role"/>
+        <field name="implied_ids" eval="[
+            (4, ref('base.group_user')),
+            (4, ref('sales_team.group_sale_salesman_all_leads')),
+            (4, ref('stock.group_stock_user')),
+            (4, ref('product.group_product_manager')),
+        ]"/>
+    </record>
+
+    <record id="group_ohb_owner" model="res.groups">
+        <field name="name">Owner</field>
+        <field name="sequence">20</field>
+        <field name="privilege_id" ref="privilege_ohb_shop_role"/>
+        <field name="implied_ids" eval="[
+            (4, ref('group_ohb_manager')),
+            (4, ref('base.group_system')),
+            (4, ref('sales_team.group_sale_manager')),
+            (4, ref('stock.group_stock_manager')),
+            (4, ref('account.group_account_manager')),
+            (4, ref('website.group_website_designer')),
+        ]"/>
+    </record>
+</odoo>

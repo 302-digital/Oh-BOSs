@@ -1,0 +1,423 @@
+from odoo.exceptions import AccessError
+from odoo.tests import tagged
+from odoo.tests.common import TransactionCase
+
+
+def _all_implied(group):
+    seen = set()
+    stack = list(group.implied_ids)
+    while stack:
+        g = stack.pop()
+        if g.id in seen:
+            continue
+        seen.add(g.id)
+        stack.extend(g.implied_ids)
+    return group.env["res.groups"].browse(seen)
+
+
+@tagged("post_install", "-at_install")
+class TestRolesStructure(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.manager_group = cls.env.ref("ohb_roles.group_ohb_manager")
+        cls.owner_group = cls.env.ref("ohb_roles.group_ohb_owner")
+
+    def test_role_groups_have_no_acl(self):
+        for group in (self.manager_group, self.owner_group):
+            acls = self.env["ir.model.access"].search([("group_id", "=", group.id)])
+            self.assertFalse(acls, f"Role group {group.name} must have no ACL entries")
+
+    def test_role_groups_have_no_record_rules(self):
+        for group in (self.manager_group, self.owner_group):
+            rules = self.env["ir.rule"].search([("groups", "in", [group.id])])
+            self.assertFalse(rules, f"Role group {group.name} must have no record rules")
+
+    def test_manager_direct_implied_groups_present(self):
+        expected_xml_ids = [
+            "base.group_user",
+            "sales_team.group_sale_salesman_all_leads",
+            "stock.group_stock_user",
+            "product.group_product_manager",
+        ]
+        for xml_id in expected_xml_ids:
+            self.assertIn(
+                self.env.ref(xml_id),
+                self.manager_group.implied_ids,
+                f"{xml_id} must be a direct implied group of Manager",
+            )
+
+    def test_manager_closure_excludes_privileged_groups(self):
+        closure = _all_implied(self.manager_group)
+        forbidden_xml_ids = [
+            "base.group_system",
+            "base.group_erp_manager",
+            "account.group_account_manager",
+            "account.group_account_user",
+            "account.group_account_invoice",
+            "website.group_website_designer",
+        ]
+        for xml_id in forbidden_xml_ids:
+            grp = self.env.ref(xml_id, raise_if_not_found=False)
+            if grp:
+                self.assertNotIn(grp, closure, f"{xml_id} must not be in Manager closure")
+
+    def test_owner_implies_manager(self):
+        closure = _all_implied(self.owner_group)
+        self.assertIn(self.manager_group, self.owner_group.implied_ids)
+        self.assertIn(self.manager_group, closure)
+
+    def test_admin_is_owner(self):
+        admin = self.env.ref("base.user_admin")
+        self.assertTrue(
+            admin.has_group("ohb_roles.group_ohb_owner"),
+            "Built-in admin must have the Owner role after install",
+        )
+
+
+@tagged("post_install", "-at_install")
+class TestManagerAccess(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        manager_group = cls.env.ref("ohb_roles.group_ohb_manager")
+        cls.manager = cls.env["res.users"].create(
+            {
+                "name": "OHB Test Manager",
+                "login": "ohb_test_manager",
+                "email": "ohb_test_manager@example.com",
+                "group_ids": [(6, 0, [manager_group.id])],
+            }
+        )
+        owner_group = cls.env.ref("ohb_roles.group_ohb_owner")
+        cls.owner = cls.env["res.users"].create(
+            {
+                "name": "OHB Test Owner",
+                "login": "ohb_test_owner",
+                "email": "ohb_test_owner@example.com",
+                "group_ids": [(6, 0, [owner_group.id])],
+            }
+        )
+
+    def test_manager_cannot_create_config_settings(self):
+        with self.assertRaises(AccessError):
+            self.env["res.config.settings"].with_user(self.manager).create({})
+
+    def test_manager_cannot_create_user(self):
+        with self.assertRaises(AccessError):
+            self.env["res.users"].with_user(self.manager).create(
+                {
+                    "name": "Blocked",
+                    "login": "blocked_user",
+                    "email": "blocked@example.com",
+                }
+            )
+
+    def test_manager_cannot_write_user(self):
+        target = self.env["res.users"].create(
+            {
+                "name": "Target User",
+                "login": "ohb_target_user",
+                "email": "ohb_target@example.com",
+            }
+        )
+        with self.assertRaises(AccessError):
+            target.with_user(self.manager).write({"name": "Hacked"})
+
+    def test_manager_cannot_write_groups(self):
+        group = self.env.ref("ohb_roles.group_ohb_manager")
+        with self.assertRaises(AccessError):
+            group.with_user(self.manager).write({"name": "Hacked Group"})
+
+    def test_manager_cannot_write_company_name(self):
+        company = self.env.company
+        with self.assertRaises(AccessError):
+            company.with_user(self.manager).write({"name": "Hacked Company"})
+
+    def test_manager_cannot_write_company_logo(self):
+        company = self.env.company
+        with self.assertRaises(AccessError):
+            company.with_user(self.manager).write({"logo": False})
+
+    def test_manager_cannot_write_ohb_brand_primary(self):
+        if "ohb_brand_primary" not in self.env["res.company"]._fields:
+            self.skipTest("ohb_brand not installed")
+        company = self.env.company
+        with self.assertRaises(AccessError):
+            company.with_user(self.manager).write({"ohb_brand_primary": "#ff0000"})
+
+    def test_manager_cannot_write_account_journal(self):
+        journal = self.env["account.journal"].sudo().search([], limit=1)
+        if not journal:
+            try:
+                journal = (
+                    self.env["account.journal"]
+                    .sudo()
+                    .create({"name": "OHB Test Journal", "type": "general", "code": "OHBJ"})
+                )
+            except Exception as err:
+                self.skipTest(f"Cannot create account.journal for test: {err}")
+        with self.assertRaises(AccessError):
+            journal.with_user(self.manager).write({"name": "Hacked Journal"})
+
+    def test_manager_cannot_write_account_tax(self):
+        tax = self.env["account.tax"].sudo().search([], limit=1)
+        if not tax:
+            try:
+                tax = (
+                    self.env["account.tax"]
+                    .sudo()
+                    .create({"name": "OHB Test Tax", "amount": 0, "type_tax_use": "sale"})
+                )
+            except Exception as err:
+                self.skipTest(f"Cannot create account.tax for test: {err}")
+        with self.assertRaises(AccessError):
+            tax.with_user(self.manager).write({"name": "Hacked Tax"})
+
+    def test_manager_cannot_write_account_account(self):
+        account = self.env["account.account"].sudo().search([], limit=1)
+        if not account:
+            try:
+                account = (
+                    self.env["account.account"]
+                    .sudo()
+                    .create(
+                        {
+                            "name": "OHB Test Account",
+                            "code": "999OHB",
+                            "account_type": "asset_current",
+                        }
+                    )
+                )
+            except Exception as err:
+                self.skipTest(f"Cannot create account.account for test: {err}")
+        with self.assertRaises(AccessError):
+            account.with_user(self.manager).write({"name": "Hacked Account"})
+
+    def test_settings_menu_not_visible_to_manager(self):
+        menu = self.env.ref("base.menu_administration")
+        visible = self.env["ir.ui.menu"].with_user(self.manager).search([("id", "=", menu.id)])
+        self.assertFalse(visible, "Settings root menu must not be visible to Manager")
+
+    def test_manager_can_confirm_sale_order(self):
+        partner = self.env["res.partner"].sudo().create({"name": "OHB Test Customer"})
+        product = (
+            self.env["product.product"]
+            .sudo()
+            .create({"name": "OHB Test Product", "type": "consu", "list_price": 10.0})
+        )
+        order = (
+            self.env["sale.order"]
+            .with_user(self.manager)
+            .create(
+                {
+                    "partner_id": partner.id,
+                    "order_line": [
+                        (
+                            0,
+                            0,
+                            {
+                                "product_id": product.id,
+                                "product_uom_qty": 1,
+                                "price_unit": 10.0,
+                            },
+                        )
+                    ],
+                }
+            )
+        )
+        order.with_user(self.manager).action_confirm()
+        self.assertEqual(order.state, "sale")
+
+    def test_manager_can_edit_product(self):
+        product = (
+            self.env["product.template"]
+            .sudo()
+            .create({"name": "OHB Edit Product", "list_price": 5.0})
+        )
+        product.with_user(self.manager).write({"name": "OHB Edited", "list_price": 9.0})
+        self.assertEqual(product.name, "OHB Edited")
+
+    def test_manager_can_update_stock_quantity(self):
+        product = (
+            self.env["product.product"]
+            .sudo()
+            .create({"name": "OHB Stock Product", "type": "product"})
+        )
+        location = self.env.ref("stock.stock_location_stock")
+        quant = (
+            self.env["stock.quant"]
+            .with_user(self.manager)
+            .create(
+                {
+                    "product_id": product.id,
+                    "location_id": location.id,
+                    "quantity": 5.0,
+                }
+            )
+        )
+        quant.with_user(self.manager).write({"quantity": 10.0})
+        self.assertEqual(quant.quantity, 10.0)
+
+    def test_manager_can_work_crm_lead(self):
+        partner = self.env["res.partner"].sudo().create({"name": "OHB Lead Partner"})
+        lead = (
+            self.env["crm.lead"]
+            .with_user(self.manager)
+            .create(
+                {
+                    "name": "OHB Test Lead",
+                    "partner_id": partner.id,
+                }
+            )
+        )
+        lead.with_user(self.manager).write({"name": "OHB Updated Lead"})
+        self.assertEqual(lead.name, "OHB Updated Lead")
+
+
+@tagged("post_install", "-at_install")
+class TestOwnerAccess(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        owner_group = cls.env.ref("ohb_roles.group_ohb_owner")
+        cls.owner = cls.env["res.users"].create(
+            {
+                "name": "OHB Test Owner Full",
+                "login": "ohb_test_owner_full",
+                "email": "ohb_test_owner_full@example.com",
+                "group_ids": [(6, 0, [owner_group.id])],
+            }
+        )
+
+    def test_owner_can_create_user_and_assign_manager(self):
+        manager_group = self.env.ref("ohb_roles.group_ohb_manager")
+        new_user = (
+            self.env["res.users"]
+            .with_user(self.owner)
+            .create(
+                {
+                    "name": "OHB Owned User",
+                    "login": "ohb_owned_user",
+                    "email": "ohb_owned@example.com",
+                    "group_ids": [(6, 0, [manager_group.id])],
+                }
+            )
+        )
+        self.assertTrue(new_user.has_group("ohb_roles.group_ohb_manager"))
+
+    def test_owner_can_write_company(self):
+        company = self.env.company
+        original_name = company.name
+        company.with_user(self.owner).write({"name": "OHB Owner Changed Co"})
+        self.assertEqual(company.name, "OHB Owner Changed Co")
+        company.sudo().write({"name": original_name})
+
+    def test_owner_can_write_account_journal(self):
+        journal = self.env["account.journal"].sudo().search([], limit=1)
+        if not journal:
+            try:
+                journal = (
+                    self.env["account.journal"]
+                    .sudo()
+                    .create({"name": "OHB Owner Journal", "type": "general", "code": "OHBO"})
+                )
+            except Exception as err:
+                self.skipTest(f"Cannot create account.journal for test: {err}")
+        original = journal.name
+        journal.with_user(self.owner).write({"name": "OHB Owner Changed Journal"})
+        self.assertEqual(journal.name, "OHB Owner Changed Journal")
+        journal.sudo().write({"name": original})
+
+    def test_owner_can_write_account_tax(self):
+        tax = self.env["account.tax"].sudo().search([], limit=1)
+        if not tax:
+            try:
+                tax = (
+                    self.env["account.tax"]
+                    .sudo()
+                    .create({"name": "OHB Owner Tax", "amount": 0, "type_tax_use": "sale"})
+                )
+            except Exception as err:
+                self.skipTest(f"Cannot create account.tax for test: {err}")
+        original = tax.name
+        tax.with_user(self.owner).write({"name": "OHB Owner Changed Tax"})
+        self.assertEqual(tax.name, "OHB Owner Changed Tax")
+        tax.sudo().write({"name": original})
+
+    def test_owner_can_confirm_sale_order(self):
+        partner = self.env["res.partner"].sudo().create({"name": "OHB Owner Customer"})
+        product = (
+            self.env["product.product"]
+            .sudo()
+            .create({"name": "OHB Owner Product", "type": "consu", "list_price": 20.0})
+        )
+        order = (
+            self.env["sale.order"]
+            .with_user(self.owner)
+            .create(
+                {
+                    "partner_id": partner.id,
+                    "order_line": [
+                        (
+                            0,
+                            0,
+                            {
+                                "product_id": product.id,
+                                "product_uom_qty": 1,
+                                "price_unit": 20.0,
+                            },
+                        )
+                    ],
+                }
+            )
+        )
+        order.with_user(self.owner).action_confirm()
+        self.assertEqual(order.state, "sale")
+
+    def test_owner_can_edit_product(self):
+        product = (
+            self.env["product.template"]
+            .sudo()
+            .create({"name": "OHB Owner Edit Product", "list_price": 15.0})
+        )
+        product.with_user(self.owner).write({"name": "OHB Owner Edited", "list_price": 25.0})
+        self.assertEqual(product.name, "OHB Owner Edited")
+
+    def test_owner_can_update_stock_and_work_lead(self):
+        product = (
+            self.env["product.product"]
+            .sudo()
+            .create({"name": "OHB Owner Stock", "type": "product"})
+        )
+        location = self.env.ref("stock.stock_location_stock")
+        quant = (
+            self.env["stock.quant"]
+            .with_user(self.owner)
+            .create(
+                {
+                    "product_id": product.id,
+                    "location_id": location.id,
+                    "quantity": 3.0,
+                }
+            )
+        )
+        quant.with_user(self.owner).write({"quantity": 7.0})
+        self.assertEqual(quant.quantity, 7.0)
+
+        partner = self.env["res.partner"].sudo().create({"name": "OHB Owner Lead Partner"})
+        lead = (
+            self.env["crm.lead"]
+            .with_user(self.owner)
+            .create({"name": "OHB Owner Lead", "partner_id": partner.id})
+        )
+        lead.with_user(self.owner).write({"name": "OHB Owner Lead Updated"})
+        self.assertEqual(lead.name, "OHB Owner Lead Updated")
+
+    def test_owner_can_open_settings(self):
+        can_create = (
+            self.env["res.config.settings"]
+            .with_user(self.owner)
+            .check_access_rights("create", raise_exception=False)
+        )
+        self.assertTrue(can_create, "Owner must have create access on res.config.settings")
