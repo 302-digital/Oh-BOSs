@@ -1,0 +1,22 @@
+{
+    "name": "Oh BOSs Customer Bot",
+    "summary": "Telegram customer dialogs as CRM leads, served by an AI consultant service",
+    "version": "19.0.1.0.0",
+    "category": "Sales/CRM",
+    "license": "LGPL-3",
+    "author": "Oh BOSs contributors",
+    "website": "https://github.com/302-digital/Oh-BOSs",
+    "depends": ["ohb_common", "crm", "utm", "mail_gateway_telegram"],
+    "data": [
+        "security/ohb_bot_security.xml",
+        "security/ir.model.access.csv",
+        "data/utm_source_data.xml",
+        "data/ohb_bot_user_data.xml",
+        "data/ohb_bot_profile_data.xml",
+        "views/crm_lead_views.xml",
+        "views/mail_gateway_views.xml",
+        "views/ohb_bot_profile_views.xml",
+    ],
+    "installable": True,
+    "application": False,
+}

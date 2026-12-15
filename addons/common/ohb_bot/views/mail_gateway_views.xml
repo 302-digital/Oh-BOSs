@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mail_gateway_form_view_ohb_bot" model="ir.ui.view">
+        <field name="name">mail.gateway.form.ohb_bot</field>
+        <field name="model">mail.gateway</field>
+        <field name="inherit_id" ref="mail_gateway.mail_gateway_form_view"/>
+        <field name="arch" type="xml">
+            <field name="has_new_channel_security" position="after">
+                <field name="ohb_bot_enabled"/>
+            </field>
+        </field>
+    </record>
+</odoo>

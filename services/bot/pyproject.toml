@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ohb-bot-service"
+version = "0.1.0"
+description = "Customer chat consultant for an Oh BOSs shop: answers bot-mode CRM leads through the Odoo external API"
+readme = "README.md"
+license = "LGPL-3.0-or-later"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic",
+    "fastapi",
+    "httpx",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+ohb-bot = "ohb_bot_service.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

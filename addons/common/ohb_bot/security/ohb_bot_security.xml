@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_bot" model="res.groups">
+        <field name="name">Customer bot (technical)</field>
+        <field name="comment">Technical group of the customer bot service user. Never give it to a person.</field>
+    </record>
+
+    <record id="group_operator" model="res.groups">
+        <field name="name">Customer bot operator</field>
+        <field name="comment">People who answer customers when the bot hands a dialog over.</field>
+        <field name="implied_ids" eval="[(4, ref('base.group_user')), (4, ref('sales_team.group_sale_salesman_all_leads')), (4, ref('mail_gateway.gateway_user'))]"/>
+    </record>
+
+    <!-- Global on purpose: group rules are OR-ed and would not restrict anything. -->
+    <record id="rule_discuss_channel_bot" model="ir.rule">
+        <field name="name">discuss.channel: the customer bot sees only gateway chats</field>
+        <field name="model_id" ref="mail.model_discuss_channel"/>
+        <field name="domain_force">[('channel_type', '=', 'gateway')] if user.has_group('ohb_bot.group_bot') else [(1, '=', 1)]</field>
+    </record>
+</odoo>
