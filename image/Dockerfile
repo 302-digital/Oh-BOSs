@@ -1,7 +1,7 @@
 FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS fetch
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git=1:2.39.5-0+deb12u3 \
+    && apt-get install -y --no-install-recommends "git=1:2.39.*" \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /src
@@ -49,4 +49,4 @@ COPY --from=fetch /out/oca/THIRD_PARTY.json /opt/ohb/THIRD_PARTY.json
 COPY --from=fetch /out/addons /opt/ohb/addons
 COPY --from=fetch /out/odoo.conf /etc/odoo/odoo.conf
 
-USER odoo
+USER 100

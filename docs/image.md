@@ -6,10 +6,13 @@ The image is built from `image/Dockerfile` with the repository root as the
 build context. It has two stages.
 
 **fetch** stage: based on `python:3.12-slim-bookworm` (pinned by digest),
-with `git` installed. Runs `tools/fetch_addons.py` to clone each OCA repo at
-its pinned commit using sparse checkout, verifies the HEAD SHA, removes the
-`.git` directories, and writes `/out/oca/THIRD_PARTY.json`. The result is a
-clean set of module directories with no git history.
+with `git` installed. The base image digest pins the Debian release; git is
+pinned to the 2.39 series (`1:2.39.*`) so security updates within that series
+are picked up without breaking the build when Debian replaces the exact package
+revision. Runs `tools/fetch_addons.py` to clone each OCA repo at its pinned
+commit using sparse checkout, verifies the HEAD SHA, removes the `.git`
+directories, and writes `/out/oca/THIRD_PARTY.json`. The result is a clean set
+of module directories with no git history.
 
 **final** stage: based on `odoo:19.0` (pinned by digest). Installs
 hash-pinned Python packages from `image/requirements.txt` into
@@ -17,13 +20,15 @@ hash-pinned Python packages from `image/requirements.txt` into
 overriding packages the base image already ships). Copies OCA modules from the
 fetch stage and own modules from the build context. Copies `image/odoo.conf`
 to `/etc/odoo/odoo.conf`. Keeps `THIRD_PARTY.json` at `/opt/ohb/THIRD_PARTY.json`.
-Runs as the `odoo` user.
+Runs as UID 100 (the `odoo` user in the base image), expressed as a numeric ID
+so it is unambiguous to container runtimes and Kubernetes `runAsNonRoot`.
 
 ## What is pinned and where
 
 | Item | Location |
 |---|---|
 | Fetch-stage base image digest | `FROM python:3.12-slim-bookworm@sha256:...` in `image/Dockerfile` |
+| git version series | `git=1:2.39.*` in the fetch stage `RUN apt-get install` in `image/Dockerfile` |
 | Final-stage base image digest | `FROM odoo:19.0@sha256:...` in `image/Dockerfile` |
 | OCA repo commits | `commit` field in each `[[repo]]` block of `image/vendor.toml` |
 | Python package hashes | `--hash` lines in `image/requirements.txt` |

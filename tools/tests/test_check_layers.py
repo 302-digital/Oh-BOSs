@@ -141,3 +141,28 @@ def test_common_allows_same_layer(tmp_path):
     _make_module(tmp_path / "addons" / "common", "ohb_common_b", ["ohb_common_a"])
     result = _run(tmp_path)
     assert result.returncode == 0
+
+
+def test_nested_module_fails(tmp_path):
+    _make_layers_toml(tmp_path)
+    nested = tmp_path / "addons" / "base" / "group" / "ohb_deep"
+    nested.mkdir(parents=True)
+    (nested / "__manifest__.py").write_text(
+        '{"name": "ohb_deep", "depends": ["base"], "license": "LGPL-3", "version": "19.0.1.0.0"}'
+    )
+    result = _run(tmp_path)
+    assert result.returncode == 1
+    assert "module must sit directly under its layer directory" in result.stderr
+
+
+def test_nested_module_alongside_valid_fails(tmp_path):
+    _make_layers_toml(tmp_path)
+    _make_module(tmp_path / "addons" / "base", "ohb_base", ["base"])
+    nested = tmp_path / "addons" / "base" / "subgroup" / "ohb_nested"
+    nested.mkdir(parents=True)
+    (nested / "__manifest__.py").write_text(
+        '{"name": "ohb_nested", "depends": ["base"], "license": "LGPL-3", "version": "19.0.1.0.0"}'
+    )
+    result = _run(tmp_path)
+    assert result.returncode == 1
+    assert "module must sit directly under its layer directory" in result.stderr

@@ -51,13 +51,14 @@ def main(argv: list[str] | None = None) -> int:
         layer_dir = root / lay["directory"]
         if not layer_dir.exists():
             continue
-        for module_dir in layer_dir.iterdir():
-            if not module_dir.is_dir():
+        for manifest_path in layer_dir.rglob("__manifest__.py"):
+            rel = manifest_path.relative_to(layer_dir)
+            if len(rel.parts) != 2:
+                errors.append(
+                    (str(manifest_path), "module must sit directly under its layer directory")
+                )
                 continue
-            manifest_path = module_dir / "__manifest__.py"
-            if not manifest_path.exists():
-                continue
-            name = module_dir.name
+            name = rel.parts[0]
             if name in module_layer:
                 prev = module_layer[name]
                 errors.append(

@@ -100,5 +100,5 @@ violation if:
 /etc/odoo/odoo.conf        Odoo configuration with the addons_path
 ```
 
-The `addons_path` in `odoo.conf` lists all six directories in the order above,
-followed by the Odoo core path that the base image provides.
+The `addons_path` in `odoo.conf` lists the six project directories above.
+Odoo appends its own core addons path automatically at startup.
