@@ -60,7 +60,10 @@ if [ "$initialised" != "t" ]; then
     run_odoo -i "$all"
 else
     installed=()
-    mapfile -t installed < <(psql -qtA -v modules="$all" <<<"select name from ir_module_module where state = 'installed' and name = any(string_to_array(:'modules', ',')) order by name")
+    out="$(psql -qtA -v modules="$all" <<<"select name from ir_module_module where state in ('installed', 'to upgrade') and name = any(string_to_array(:'modules', ',')) order by name")"
+    if [ -n "$out" ]; then
+        mapfile -t installed <<<"$out"
+    fi
     missing=()
     for module in "${wanted[@]}"; do
         found=0

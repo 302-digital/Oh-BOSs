@@ -138,10 +138,12 @@ There are no backups yet; they are future work. On a dev stand:
   component, delete the `Cluster` `ohb-pg` and its PVCs so it bootstraps an
   empty database again, delete the PVC `ohb-filestore`, and re-apply the
   overlay. For an external database, drop and recreate the empty database.
-- Upgrade failed: set the previous image tag in the overlay and apply. The
-  marker is only written after a clean run, so the next start retries the
-  migration. If the data is damaged, restore from a dump taken by you before the
-  upgrade, or reset as above.
+- Upgrade failed: the database may be half-upgraded. Restore it from a dump you
+  took before the upgrade, or reset it as above. Do not just roll back the image
+  tag: the marker is written only after a clean run, so it still holds the old
+  revision, the rolled-back image matches it, and `migrate` will not touch the
+  half-upgraded database again. After a restore or reset, set the intended tag
+  and apply.
 
 ## Trying a PR image
 
