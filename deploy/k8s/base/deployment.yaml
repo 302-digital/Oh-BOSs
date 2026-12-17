@@ -48,6 +48,13 @@ spec:
                 secretKeyRef:
                   name: ohb-odoo
                   key: admin_passwd
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -76,6 +83,13 @@ spec:
                 secretKeyRef:
                   name: ohb-db
                   key: password
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

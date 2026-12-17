@@ -4,7 +4,7 @@ set -euo pipefail
 usage() {
     cat >&2 <<'USAGE'
 usage:
-  stand.sh up <overlay-dir> [--context <name>]
+  stand.sh up <overlay-dir> --context <name>
   stand.sh down <overlay-dir> --context <name> --confirm <namespace>
 
 Plain kubectl path only. Never use it for a stand owned by an ArgoCD Application.
@@ -71,6 +71,7 @@ namespace="$(render_namespace "$overlay")"
 
 case "$command" in
     up)
+        [ -n "$context" ] || die "--context is required for up"
         check_context "$context"
         check_not_argocd "$namespace"
         kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f -

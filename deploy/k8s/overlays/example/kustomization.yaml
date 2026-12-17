@@ -48,8 +48,15 @@ patches:
         value: REPLACE_STORAGE_CLASS
   - target:
       kind: NetworkPolicy
-      name: ohb-odoo-from-ingress
+      name: ohb-odoo-from-ingress|ohb-acme-solver-from-ingress
     patch: |-
       - op: replace
         path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
         value: REPLACE_INGRESS_NAMESPACE
+  - target:
+      kind: NetworkPolicy
+      name: ohb-pg-ingress
+    patch: |-
+      - op: replace
+        path: /spec/ingress/2/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: REPLACE_CNPG_NAMESPACE

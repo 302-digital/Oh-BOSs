@@ -20,6 +20,11 @@ for name in DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME ADMIN_PASSWD; do
     esac
 done
 
+if [[ ! "$DB_NAME" =~ ^[a-z0-9_]+$ ]]; then
+    echo "DB_NAME must match [a-z0-9_]+" >&2
+    exit 1
+fi
+
 {
     grep -Ev "^[[:space:]]*(${managed})[[:space:]]*=" "$source_conf" || true
     printf '\n'
