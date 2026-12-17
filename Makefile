@@ -1,10 +1,10 @@
-.PHONY: lint check image test
+.PHONY: lint check image test k8s
 
 lint:
 	ruff check .
 	ruff format --check .
 	@if command -v hadolint >/dev/null 2>&1; then hadolint image/Dockerfile; else echo "hadolint not found, skipped"; fi
-	@if command -v shellcheck >/dev/null 2>&1; then shellcheck tools/*.sh; else echo "shellcheck not found, skipped"; fi
+	@if command -v shellcheck >/dev/null 2>&1; then shellcheck tools/*.sh deploy/*.sh deploy/k8s/base/scripts/*.sh; else echo "shellcheck not found, skipped"; fi
 
 check:
 	python3 tools/check_layers.py
@@ -17,3 +17,6 @@ image:
 
 test:
 	tools/run_tests.sh ohb:dev
+
+k8s:
+	tools/validate_k8s.sh

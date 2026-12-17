@@ -1,0 +1,155 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ohb-odoo
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ohb-odoo
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ohb-odoo
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        runAsGroup: 101
+        fsGroup: 101
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: config
+          image: ghcr.io/302-digital/oh-boss:REPLACE_WITH_COMMIT_SHA
+          command: ["bash", "/scripts/config.sh"]
+          envFrom:
+            - configMapRef:
+                name: ohb-settings
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ohb-db
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ohb-db
+                  key: password
+            - name: ADMIN_PASSWD
+              valueFrom:
+                secretKeyRef:
+                  name: ohb-odoo
+                  key: admin_passwd
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: run
+              mountPath: /run/odoo
+        - name: migrate
+          image: ghcr.io/302-digital/oh-boss:REPLACE_WITH_COMMIT_SHA
+          command: ["bash", "/scripts/migrate.sh"]
+          envFrom:
+            - configMapRef:
+                name: ohb-settings
+          env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: ohb-db
+                  key: username
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: ohb-db
+                  key: password
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+              readOnly: true
+            - name: run
+              mountPath: /run/odoo
+              readOnly: true
+            - name: filestore
+              mountPath: /var/lib/odoo
+            - name: tmp
+              mountPath: /tmp
+      containers:
+        - name: odoo
+          image: ghcr.io/302-digital/oh-boss:REPLACE_WITH_COMMIT_SHA
+          command: ["odoo", "-c", "/run/odoo/odoo.conf"]
+          env:
+            - name: ODOO_RC
+              value: /run/odoo/odoo.conf
+          ports:
+            - name: http
+              containerPort: 8069
+          startupProbe:
+            httpGet:
+              path: /web/health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /web/health
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /web/health
+              port: http
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 250m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: run
+              mountPath: /run/odoo
+              readOnly: true
+            - name: filestore
+              mountPath: /var/lib/odoo
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: ohb-scripts
+            defaultMode: 0555
+        - name: run
+          emptyDir:
+            medium: Memory
+        - name: tmp
+          emptyDir: {}
+        - name: filestore
+          persistentVolumeClaim:
+            claimName: ohb-filestore

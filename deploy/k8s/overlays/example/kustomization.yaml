@@ -1,0 +1,55 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: ohb-example
+
+resources:
+  - namespace.yaml
+  - ../../base
+
+components:
+  - ../../components/cnpg
+
+images:
+  - name: ghcr.io/302-digital/oh-boss
+    newTag: REPLACE_WITH_COMMIT_SHA
+
+patches:
+  - target:
+      kind: Ingress
+      name: ohb-odoo
+    patch: |-
+      - op: add
+        path: /metadata/annotations
+        value:
+          cert-manager.io/cluster-issuer: REPLACE_CLUSTER_ISSUER
+      - op: add
+        path: /spec/ingressClassName
+        value: REPLACE_INGRESS_CLASS
+      - op: replace
+        path: /spec/rules/0/host
+        value: ohb.example.com
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: ohb.example.com
+  - target:
+      kind: PersistentVolumeClaim
+      name: ohb-filestore
+    patch: |-
+      - op: add
+        path: /spec/storageClassName
+        value: REPLACE_STORAGE_CLASS
+  - target:
+      kind: Cluster
+      name: ohb-pg
+    patch: |-
+      - op: add
+        path: /spec/storage/storageClass
+        value: REPLACE_STORAGE_CLASS
+  - target:
+      kind: NetworkPolicy
+      name: ohb-odoo-from-ingress
+    patch: |-
+      - op: replace
+        path: /spec/ingress/0/from/0/namespaceSelector/matchLabels/kubernetes.io~1metadata.name
+        value: REPLACE_INGRESS_NAMESPACE

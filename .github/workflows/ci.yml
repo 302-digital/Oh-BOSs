@@ -5,13 +5,14 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
@@ -43,7 +44,7 @@ jobs:
           hadolint image/Dockerfile
 
       - name: shellcheck
-        run: shellcheck tools/*.sh
+        run: shellcheck tools/*.sh deploy/*.sh deploy/k8s/base/scripts/*.sh
 
       - name: actionlint
         run: |
@@ -53,6 +54,17 @@ jobs:
             | sha256sum -c
           tar xzf /tmp/actionlint.tar.gz -C /usr/local/bin actionlint
           actionlint
+
+      - name: Install kubeconform
+        run: |
+          curl -fsSL -o /tmp/kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz"
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  /tmp/kubeconform.tar.gz" \
+            | sha256sum -c
+          tar xzf /tmp/kubeconform.tar.gz -C /usr/local/bin kubeconform
+
+      - name: Validate Kubernetes manifests
+        run: tools/validate_k8s.sh
 
   checks:
     runs-on: ubuntu-24.04
@@ -94,6 +106,8 @@ jobs:
     needs: [lint, checks]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      image_id: ${{ steps.save.outputs.image_id }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
 
@@ -112,9 +126,86 @@ jobs:
           mkdir -p /tmp/ohb-logs
           LOG_DIR=/tmp/ohb-logs tools/run_tests.sh ohb:ci
 
+      - name: Print image user
+        run: docker run --rm --entrypoint id ohb:ci
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: odoo-logs
           path: /tmp/ohb-logs/
           retention-days: 3
+
+      - name: Save tested image
+        id: save
+        if: github.event_name != 'pull_request'
+        run: |
+          docker save -o /tmp/ohb-image.tar ohb:ci
+          echo "image_id=$(docker inspect -f '{{.Id}}' ohb:ci)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: ohb-image
+          path: /tmp/ohb-image.tar
+          retention-days: 1
+          compression-level: 1
+
+  publish:
+    needs: [image]
+    if: github.event_name != 'pull_request' && github.repository == '302-digital/Oh-BOSs'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/302-digital/oh-boss
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7.0.0
+        with:
+          name: ohb-image
+          path: /tmp/ohb-image
+
+      - name: Load image and verify identity
+        env:
+          EXPECTED_ID: ${{ needs.image.outputs.image_id }}
+        run: |
+          docker load -i /tmp/ohb-image/ohb-image.tar
+          actual_id="$(docker inspect -f '{{.Id}}' ohb:ci)"
+          if [ -z "$EXPECTED_ID" ] || [ "$actual_id" != "$EXPECTED_ID" ]; then
+            echo "image id mismatch: expected '$EXPECTED_ID', got '$actual_id'" >&2
+            exit 1
+          fi
+
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$REGISTRY_USER" --password-stdin
+
+      - name: Check whether the tag exists
+        id: exists
+        run: |
+          if docker manifest inspect "$IMAGE:$GITHUB_SHA" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push image
+        if: steps.exists.outputs.exists != 'true'
+        run: |
+          docker tag ohb:ci "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$GITHUB_SHA"
+          digest="$(docker inspect -f '{{index .RepoDigests 0}}' "$IMAGE:$GITHUB_SHA")"
+          {
+            echo "### Published image"
+            echo
+            echo "- tag: \`$IMAGE:$GITHUB_SHA\`"
+            echo "- digest: \`$digest\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report skipped publish
+        if: steps.exists.outputs.exists == 'true'
+        run: echo "tag $IMAGE:$GITHUB_SHA already exists, not overwritten" >> "$GITHUB_STEP_SUMMARY"

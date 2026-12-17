@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: oh-boss
+
+resources:
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+
+configMapGenerator:
+  - name: ohb-settings
+    literals:
+      - DB_HOST=ohb-pg-rw
+      - DB_PORT=5432
+      - DB_NAME=ohb
+      - ODOO_MODULES=ohb_common
+  - name: ohb-scripts
+    files:
+      - scripts/config.sh
+      - scripts/migrate.sh

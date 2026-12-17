@@ -1,0 +1,41 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ohb-odoo
+spec:
+  tls:
+    - hosts:
+        - ohb.example.com
+      secretName: ohb-odoo-tls
+  rules:
+    - host: ohb.example.com
+      http:
+        paths:
+          - path: /web/database
+            pathType: Prefix
+            backend:
+              service:
+                name: ohb-blocked
+                port:
+                  number: 80
+          - path: /xmlrpc/db
+            pathType: Prefix
+            backend:
+              service:
+                name: ohb-blocked
+                port:
+                  number: 80
+          - path: /xmlrpc/2/db
+            pathType: Prefix
+            backend:
+              service:
+                name: ohb-blocked
+                port:
+                  number: 80
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ohb-odoo
+                port:
+                  number: 8069

@@ -32,6 +32,7 @@ so it is unambiguous to container runtimes and Kubernetes `runAsNonRoot`.
 | Final-stage base image digest | `FROM odoo:19.0@sha256:...` in `image/Dockerfile` |
 | OCA repo commits | `commit` field in each `[[repo]]` block of `image/vendor.toml` |
 | Python package hashes | `--hash` lines in `image/requirements.txt` |
+| kubeconform version and sha256 | `lint` job in `.github/workflows/ci.yml` |
 | hadolint version and sha256 | `lint` job in `.github/workflows/ci.yml` |
 | actionlint version and sha256 | `lint` job in `.github/workflows/ci.yml` |
 | gitleaks version and sha256 | `checks` job in `.github/workflows/ci.yml` |
@@ -64,7 +65,7 @@ so it is unambiguous to container runtimes and Kubernetes `runAsNonRoot`.
 3. Compute the sha256 of each file: `sha256sum /tmp/pkgs/*`
 4. Update the version and `--hash` lines in `image/requirements.txt`.
 
-### CI tool binaries (hadolint, actionlint, gitleaks)
+### CI tool binaries (hadolint, actionlint, kubeconform, gitleaks)
 
 1. Find the new release on GitHub.
 2. Download the Linux x86_64 binary or archive to a temporary directory.
@@ -109,6 +110,17 @@ variables. Pass them with `-e` when running the container:
 
 ## Registry
 
-The image is built in CI but not pushed to any registry. The decision on where
-to publish it (GitHub Container Registry, a private registry, or both) is
-pending and will be recorded as a project decision when made.
+CI publishes the tested image to `ghcr.io/302-digital/oh-boss`, tagged with the
+full commit sha of the build and never `latest`. Publishing happens only for
+pushes to `main` and manual `workflow_dispatch` runs in the
+`302-digital/Oh-BOSs` repository, never for pull requests or forks. The
+`publish` job receives the exact image the tests ran against (saved as a
+short-lived artifact, its image id compared after loading), skips the push if
+the tag already exists, and writes the tag and digest to the job summary.
+Images are linux/amd64 only. See [deploy.md](deploy.md) for package visibility
+and how a stand consumes the image.
+
+The image sets `OHB_REVISION` to the build revision; the deployment uses it to
+decide when to upgrade modules. The CI step "Print image user" prints `id` for
+the image user, which the deployment manifests mirror in `runAsUser`,
+`runAsGroup` and `fsGroup`.
