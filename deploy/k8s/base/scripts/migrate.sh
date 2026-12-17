@@ -7,6 +7,22 @@ revision="${OHB_REVISION:-unknown}"
 wait_seconds="${DB_WAIT_SECONDS:-600}"
 log=/tmp/odoo-migrate.log
 error_line='^[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9:,]+ [0-9]+ (ERROR|CRITICAL) '
+min_password_length=12
+
+if [ -z "${ADMIN_USER_PASSWORD:-}" ]; then
+    echo "ADMIN_USER_PASSWORD is empty or unset" >&2
+    exit 1
+fi
+if [ "${#ADMIN_USER_PASSWORD}" -lt "$min_password_length" ]; then
+    echo "ADMIN_USER_PASSWORD is shorter than $min_password_length characters" >&2
+    exit 1
+fi
+case "$ADMIN_USER_PASSWORD" in
+    *$'\n'* | *$'\r'*)
+        echo "ADMIN_USER_PASSWORD must be a single line" >&2
+        exit 1
+        ;;
+esac
 
 export PGHOST="$DB_HOST" PGPORT="$DB_PORT" PGUSER="$DB_USER" PGPASSWORD="$DB_PASSWORD" PGDATABASE="$DB_NAME"
 
@@ -53,6 +69,28 @@ run_odoo() {
     fi
 }
 
+set_admin_password() {
+    odoo shell -c "$conf" -d "$DB_NAME" --no-http 2>&1 <<'PY' | tee "$log"
+import os
+
+env_users = env["res.users"]
+admin = env.ref("base.user_admin")
+env.cr.execute("SELECT COALESCE(password, '') FROM res_users WHERE id = %s", [admin.id])
+[stored] = env.cr.fetchone()
+crypt = env_users._crypt_context()
+if stored and not crypt.verify("admin", stored):
+    print("ohb: admin password is not the default, left unchanged")
+else:
+    env_users._set_encrypted_password(admin.id, crypt.hash(os.environ["ADMIN_USER_PASSWORD"]))
+    env.cr.commit()
+    print("ohb: admin password set")
+PY
+    if grep -Eq "$error_line" "$log"; then
+        echo "odoo reported ERROR or CRITICAL lines, see the log above" >&2
+        exit 1
+    fi
+}
+
 initialised="$(psql -qtAc "select to_regclass('public.ir_module_module') is not null")"
 
 if [ "$initialised" != "t" ]; then
@@ -90,6 +128,8 @@ else
     echo "migrate to revision $revision: ${args[*]}"
     run_odoo "${args[@]}"
 fi
+
+set_admin_password
 
 printf '%s\n' "$revision" >"$marker"
 echo "recorded revision $revision"
