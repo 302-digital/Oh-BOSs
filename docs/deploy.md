@@ -47,7 +47,8 @@ kubectl -n <namespace> create secret generic ohb-odoo \
 ```
 
 Secrets can equally come from an operator (for example Vault Secrets Operator)
-as long as they exist before the Deployment starts.
+whose resources are part of the overlay; the pod waits in `ContainerCreating`
+until they exist.
 
 ## What the pod does
 
@@ -95,8 +96,9 @@ deploy/stand.sh up deploy/k8s/overlays/<name> [--context <ctx>]
 deploy/stand.sh down deploy/k8s/overlays/<name> --context <ctx> --confirm <namespace>
 ```
 
-`up` creates the namespace, checks that both secrets exist, applies the overlay
-and waits for the rollout (the first install can take many minutes). `down`
+`up` creates the namespace, applies the overlay, waits up to 10 minutes for both
+secrets to exist (created by hand or by an operator such as Vault Secrets
+Operator from resources in the overlay), then waits for the rollout (the first install can take many minutes). `down`
 requires the expected kube context and the namespace typed again, refuses
 protected namespaces and stands managed by ArgoCD, deletes the rendered
 resources (including the PVC and, with the cnpg component, the database) and

@@ -74,11 +74,17 @@ case "$command" in
         check_context "$context"
         check_not_argocd "$namespace"
         kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f -
-        for secret in ohb-db ohb-odoo; do
-            kubectl -n "$namespace" get secret "$secret" >/dev/null 2>&1 \
-                || die "secret $secret is missing in namespace $namespace; create it first (see docs/deploy.md)"
-        done
         kubectl apply -k "$overlay"
+        for secret in ohb-db ohb-odoo; do
+            waited=0
+            until kubectl -n "$namespace" get secret "$secret" >/dev/null 2>&1; do
+                if [ "$waited" -ge 600 ]; then
+                    die "secret $secret did not appear in namespace $namespace within 600s; see docs/deploy.md"
+                fi
+                sleep 5
+                waited=$((waited + 5))
+            done
+        done
         kubectl -n "$namespace" rollout status deployment/ohb-odoo --timeout=30m
         ;;
     down)
