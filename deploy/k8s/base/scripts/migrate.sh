@@ -72,9 +72,12 @@ run_odoo() {
 set_admin_password() {
     odoo shell -c "$conf" -d "$DB_NAME" --no-http 2>&1 <<'PY' | tee "$log"
 import os
+import sys
 
 env_users = env["res.users"]
-admin = env.ref("base.user_admin")
+admin = env.ref("base.user_admin", raise_if_not_found=False)
+if not admin:
+    sys.exit("ohb: user base.user_admin does not exist, cannot set the admin password")
 env.cr.execute("SELECT COALESCE(password, '') FROM res_users WHERE id = %s", [admin.id])
 [stored] = env.cr.fetchone()
 crypt = env_users._crypt_context()
@@ -116,6 +119,7 @@ else
     done
     if [ "${#missing[@]}" -eq 0 ] && [ -f "$marker" ] && [ "$(cat "$marker")" = "$revision" ]; then
         echo "database is current at revision $revision"
+        set_admin_password
         exit 0
     fi
     args=()

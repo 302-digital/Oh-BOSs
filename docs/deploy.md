@@ -74,8 +74,8 @@ whose resources are part of the overlay; the pod waits in
      (missing) and those that are. If any is missing or the marker
      `/var/lib/odoo/.ohb-revision` differs from the image's `OHB_REVISION`, one
      call runs `odoo [-i <missing>] [-u <installed>]`;
-   - otherwise nothing.
-   After either run, `odoo shell` (no HTTP server) sets the password of the
+   - otherwise no module work.
+   In every case, including the last one, `odoo shell` (no HTTP server) sets the password of the
    `admin` user (`base.user_admin`) from the environment variable
    `ADMIN_USER_PASSWORD`, which comes from `ohb-odoo` key `admin_user_password`
    through `secretKeyRef`. The Python snippet arrives on stdin and reads the
@@ -144,12 +144,18 @@ stand never starts with `admin`/`admin`.
 Public sign-up: no Oh BOSs module installs `auth_signup` (it comes with
 modules such as `portal` or `website`). If it gets installed, its
 `auth_signup.invitation_scope` default `b2b` (invitation only) keeps sign-up
-closed, and the CI test fails if the scope is anything else. Nothing in the
-build changes that setting.
-A stand initialised before this contract and still at the revision recorded in
-its marker keeps its current password until the next revision runs `migrate`.
+closed. Nothing in the build changes that setting. This is a guard in the
+documentation only: CI never installs `auth_signup`, so it does not prove it.
 
-Upgrade: change the image tag in the overlay to the new full commit sha and
+Upgrade: the Secret `ohb-odoo` must contain the key `admin_user_password`
+before you move a stand to an image that has this contract. The reference is a
+required `secretKeyRef`, so an existing stand whose `ohb-odoo` lacks the key
+stops in `CreateContainerConfigError`. Add the key to the Secret source (the
+Secret itself, or the Vault entry or other store that feeds it) first. On a
+stand that still has the default password this sets it on the first start; on
+a stand whose password was already changed it is left alone.
+
+Change the image tag in the overlay to the new full commit sha and
 apply (ArgoCD syncs on commit). The pod is recreated, `migrate` runs `-u` and
 records the new revision.
 

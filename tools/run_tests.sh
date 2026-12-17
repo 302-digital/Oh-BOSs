@@ -28,6 +28,8 @@ admin_password_b="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
 
 cleanup() {
     docker rm -f -v "${prefix}-oca" "${prefix}-own" "$db_container" >/dev/null 2>&1 || true
+    docker ps -aq --filter "name=${prefix}-migrate-" --filter "name=${prefix}-assert-" \
+        | xargs -r docker rm -f -v >/dev/null 2>&1 || true
     docker volume rm "$filestore" >/dev/null 2>&1 || true
     docker network rm "$network" >/dev/null 2>&1 || true
 }
@@ -188,14 +190,22 @@ PY
     fi
 }
 
+expect_log() {
+    if ! grep -qF "$2" "$log_dir/$1.log"; then
+        echo "FAIL $1: expected log line not found: $2" >&2
+        failed=1
+    fi
+}
+
 docker volume create "$filestore" >/dev/null
 docker exec "$db_container" createdb -U odoo "$migrate_db"
 
 run_migrate migrate-short ci-0 "short-pw" fail
-if ! grep -q 'shorter than' "$log_dir/migrate-short.log"; then
-    echo "FAIL migrate-short: expected the password length error" >&2
-    failed=1
-fi
+expect_log migrate-short 'shorter than'
+run_migrate migrate-empty ci-0 "" fail
+expect_log migrate-empty 'is empty or unset'
+run_migrate migrate-multiline ci-0 "$(printf '%s\n%s' "$admin_password_a" "$admin_password_b")" fail
+expect_log migrate-multiline 'must be a single line'
 uninitialised="$(docker exec "$db_container" psql -U odoo -d "$migrate_db" -qtAc "select to_regclass('public.ir_module_module') is null")"
 if [ "$uninitialised" != "t" ]; then
     echo "FAIL migrate-short: database was touched" >&2
@@ -203,9 +213,11 @@ if [ "$uninitialised" != "t" ]; then
 fi
 
 run_migrate migrate-first ci-1 "$admin_password_a" ok
+expect_log migrate-first 'ohb: admin password set'
 assert_admin assert-first "$admin_password_a" "$admin_password_b"
 
 run_migrate migrate-again ci-1 "$admin_password_b" ok
+expect_log migrate-again 'ohb: admin password is not the default, left unchanged'
 if ! grep -q 'database is current at revision ci-1' "$log_dir/migrate-again.log"; then
     echo "FAIL migrate-again: second run with the same revision was not a no-op" >&2
     failed=1
@@ -214,9 +226,11 @@ assert_admin assert-again "$admin_password_a" "$admin_password_b"
 
 docker exec "$db_container" psql -U odoo -d "$migrate_db" -qtAc "update res_users set password = 'admin' where login = 'admin'" >/dev/null
 run_migrate migrate-repair ci-2 "$admin_password_a" ok
+expect_log migrate-repair 'ohb: admin password set'
 assert_admin assert-repair "$admin_password_a" "$admin_password_b"
 
 run_migrate migrate-keep ci-3 "$admin_password_b" ok
+expect_log migrate-keep 'ohb: admin password is not the default, left unchanged'
 assert_admin assert-keep "$admin_password_a" "$admin_password_b"
 
 if [ "$failed" -ne 0 ]; then
