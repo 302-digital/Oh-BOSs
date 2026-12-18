@@ -35,9 +35,7 @@
                                         t-on-click="() => this.load(p.key)">
                                     <span class="o_ohb_ss_label" t-esc="p.label"/>
                                     <span class="o_ohb_ss_amount" t-esc="money(d.revenue[p.key].amount)"/>
-                                    <span class="o_ohb_ss_sub">
-                                        <t t-esc="d.revenue[p.key].order_count"/> orders
-                                    </span>
+                                    <span class="o_ohb_ss_sub" t-esc="d.revenue[p.key].order_count_label"/>
                                 </button>
                             </t>
                         </div>

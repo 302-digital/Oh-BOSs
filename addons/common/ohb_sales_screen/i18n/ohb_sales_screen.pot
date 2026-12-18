@@ -195,7 +195,8 @@ msgid "You are not allowed to open the sales screen."
 msgstr ""
 
 #. module: ohb_sales_screen
-#. odoo-javascript
-#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
-msgid "orders"
+#. odoo-python
+#. Plural forms: write "category {text}" for every CLDR plural category of your language (zero, one, two, few, many, other); "other" is required, # is replaced by the number.
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "one {# order} other {# orders}"
 msgstr ""

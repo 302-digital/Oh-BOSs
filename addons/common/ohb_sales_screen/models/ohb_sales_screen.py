@@ -1,9 +1,14 @@
+import re
 from collections import defaultdict
 from datetime import datetime, time, timedelta
 
 import pytz
+from babel import Locale, UnknownLocaleError
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import LazyTranslate
+
+_lt = LazyTranslate(__name__)
 
 RESULT_VERSION = 1
 PERIOD_DAYS = {"today": 1, "7d": 7, "30d": 30}
@@ -11,6 +16,8 @@ CART_STATES = ["draft", "sent"]
 TOP_PRODUCTS_LIMIT = 8
 STOCK_ROWS_LIMIT = 100
 FUNNEL_KEYS = ("dialogs", "leads", "carts", "orders")
+ORDER_COUNT = _lt("one {# order} other {# orders}")
+PLURAL_FORM = re.compile(r"(\w+)\s*\{([^{}]*)\}")
 
 
 class OhbSalesScreen(models.AbstractModel):
@@ -100,6 +107,7 @@ class OhbSalesScreen(models.AbstractModel):
             revenue[key] = {
                 "amount": currency.round(sum(amounts[o.id] for o in bucket)),
                 "order_count": len(bucket),
+                "order_count_label": self._plural_text(len(bucket), ORDER_COUNT),
             }
         orders = window.filtered(lambda o: o.date_order >= start)
         orders_amount = currency.round(sum(amounts[o.id] for o in orders))
@@ -145,6 +153,27 @@ class OhbSalesScreen(models.AbstractModel):
             "funnel": self._funnel(company, start, end, sold_domain),
             "stock": self._stock(company),
         }
+
+    @api.model
+    def _plural_category(self, count, lang=None):
+        try:
+            return Locale.parse(lang or self.env.lang or "en_US").plural_form(count)
+        except (TypeError, ValueError, UnknownLocaleError):
+            return "other"
+
+    @api.model
+    def _plural_text(self, count, term):
+        source = self.with_context(lang="en_US").env._(term)
+        patterns = [(source, "en_US")]
+        translated = self.env._(term)
+        if translated != source:
+            patterns.insert(0, (translated, self.env.lang))
+        for pattern, lang in patterns:
+            forms = {key: text.strip() for key, text in PLURAL_FORM.findall(pattern)}
+            text = forms.get(self._plural_category(count, lang)) or forms.get("other")
+            if text:
+                return text.replace("#", str(count))
+        return str(count)
 
     @api.model
     def _company_amount(self, order, currency):

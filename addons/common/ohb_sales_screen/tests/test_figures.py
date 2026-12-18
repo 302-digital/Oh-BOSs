@@ -1,11 +1,17 @@
 from unittest.mock import patch
 
+from babel import Locale
 from odoo import Command
 from odoo.tests import freeze_time, tagged
+from odoo.tools.translate import code_translations
 
+from ..models.ohb_sales_screen import ORDER_COUNT, PLURAL_FORM
 from .common import MANAGER_GROUPS, SalesScreenCase
 
 NOW = "2026-12-15 08:00:00"
+RU_ONE = "\u0437\u0430\u043a\u0430\u0437"
+RU_FEW = RU_ONE + "\u0430"
+RU_MANY = RU_ONE + "\u043e\u0432"
 TOP_KEYS = {
     "version",
     "company",
@@ -61,10 +67,21 @@ class TestFigures(SalesScreenCase):
         self.assertEqual(
             data["revenue"],
             {
-                "today": {"amount": 20.0, "order_count": 1},
-                "7d": {"amount": 110.0, "order_count": 3},
-                "30d": {"amount": 470.0, "order_count": 5},
+                "today": {"amount": 20.0, "order_count": 1, "order_count_label": "1 order"},
+                "7d": {"amount": 110.0, "order_count": 3, "order_count_label": "3 orders"},
+                "30d": {"amount": 470.0, "order_count": 5, "order_count_label": "5 orders"},
             },
+        )
+        self.env["res.lang"]._activate_lang("ru_RU")
+        russian = (
+            self.env["ohb.sales.screen"]
+            .with_user(self.manager)
+            .with_context(lang="ru_RU")
+            .get_figures("30d")
+        )
+        self.assertEqual(
+            {key: bucket["order_count_label"] for key, bucket in russian["revenue"].items()},
+            {"today": f"1 {RU_ONE}", "7d": f"3 {RU_FEW}", "30d": f"5 {RU_MANY}"},
         )
         self.assertEqual(
             data["period"],
@@ -158,7 +175,10 @@ class TestFigures(SalesScreenCase):
                 "decimal_places": self.azn.decimal_places,
             },
         )
-        self.assertEqual(data["revenue"]["30d"], {"amount": 25.0, "order_count": 2})
+        self.assertEqual(
+            data["revenue"]["30d"],
+            {"amount": 25.0, "order_count": 2, "order_count_label": "2 orders"},
+        )
         self.assertEqual(data["orders"]["revenue"], 25.0)
         self.assertEqual(data["orders"]["average"], 12.5)
         self.assertEqual(data["top_products"][0]["revenue"], 25.0)
@@ -184,7 +204,10 @@ class TestFigures(SalesScreenCase):
         )
 
         data = self._figures("30d")
-        self.assertEqual(data["revenue"]["30d"], {"amount": 30.0, "order_count": 1})
+        self.assertEqual(
+            data["revenue"]["30d"],
+            {"amount": 30.0, "order_count": 1, "order_count_label": "1 order"},
+        )
         self.assertEqual(
             data["orders"],
             {
@@ -390,7 +413,7 @@ class TestFigures(SalesScreenCase):
         self.assertEqual(set(data), TOP_KEYS)
         self.assertEqual(data["version"], 1)
         self.assertEqual(data["company"], {"id": company.id, "name": "Screen Empty Shop"})
-        zero = {"amount": 0.0, "order_count": 0}
+        zero = {"amount": 0.0, "order_count": 0, "order_count_label": "0 orders"}
         self.assertEqual(data["revenue"], {"today": zero, "7d": zero, "30d": zero})
         self.assertEqual(
             (data["orders"]["count"], data["orders"]["revenue"], data["orders"]["average"]),
@@ -404,3 +427,61 @@ class TestFigures(SalesScreenCase):
             data["stock"],
             {"low_limit": 3.0, "total": 0, "out_count": 0, "low_count": 0, "rows": []},
         )
+
+    def _order_count_labels(self, counts, lang="en_US"):
+        screen = self.env["ohb.sales.screen"].with_context(lang=lang)
+        return {count: screen._plural_text(count, ORDER_COUNT) for count in counts}
+
+    def test_order_count_label_english(self):
+        self.assertEqual(
+            self._order_count_labels([0, 1, 2, 5]),
+            {0: "0 orders", 1: "1 order", 2: "2 orders", 5: "5 orders"},
+        )
+
+    def test_order_count_label_russian(self):
+        self.env["res.lang"]._activate_lang("ru_RU")
+        translated = self.env["ohb.sales.screen"].with_context(lang="ru_RU").env._(ORDER_COUNT)
+        self.assertEqual(
+            {key for key, _text in PLURAL_FORM.findall(translated)},
+            Locale.parse("ru").plural_form.tags | {"other"},
+        )
+        expected = {
+            0: f"0 {RU_MANY}",
+            1: f"1 {RU_ONE}",
+            2: f"2 {RU_FEW}",
+            3: f"3 {RU_FEW}",
+            4: f"4 {RU_FEW}",
+            5: f"5 {RU_MANY}",
+            11: f"11 {RU_MANY}",
+            12: f"12 {RU_MANY}",
+            14: f"14 {RU_MANY}",
+            20: f"20 {RU_MANY}",
+            21: f"21 {RU_ONE}",
+            22: f"22 {RU_FEW}",
+            25: f"25 {RU_MANY}",
+            101: f"101 {RU_ONE}",
+            111: f"111 {RU_MANY}",
+        }
+        self.assertEqual(self._order_count_labels(expected, "ru_RU"), expected)
+
+    def test_order_count_label_fallback(self):
+        self.env["res.lang"]._activate_lang("fr_FR")
+        english = {0: "0 orders", 1: "1 order", 2: "2 orders", 5: "5 orders"}
+        self.assertEqual(self._order_count_labels(english, "fr_FR"), english)
+        screen = self.env["ohb.sales.screen"]
+        self.assertEqual(screen._plural_category(1, "xx_YY"), "other")
+        self.assertEqual(screen._plural_category(1, "not a locale"), "other")
+
+        self.env["res.lang"]._activate_lang("ru_RU")
+        source = "one {# order} other {# orders}"
+        broken = {source: "one {# " + RU_ONE + "} other {# " + RU_FEW}
+        with patch.object(
+            code_translations, "get_python_translations", lambda module, lang: broken
+        ):
+            self.assertEqual(
+                self._order_count_labels([1, 5], "ru_RU"), {1: f"1 {RU_ONE}", 5: "5 orders"}
+            )
+            broken[source] = "garbage"
+            self.assertEqual(
+                self._order_count_labels([1, 5], "ru_RU"), {1: "1 order", 5: "5 orders"}
+            )

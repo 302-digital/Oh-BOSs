@@ -66,7 +66,10 @@ class TestAccess(SalesScreenCase):
         )
         data = screen.get_figures("30d")
         self.assertEqual(data["company"]["id"], self.company.id)
-        self.assertEqual(data["revenue"]["30d"], {"amount": 10.0, "order_count": 1})
+        self.assertEqual(
+            data["revenue"]["30d"],
+            {"amount": 10.0, "order_count": 1, "order_count_label": "1 order"},
+        )
         self.assertEqual((data["carts"]["count"], data["carts"]["amount"]), (0, 0.0))
         self.assertEqual([row["product_id"] for row in data["top_products"]], [product.id])
         self.assertEqual([row["product_id"] for row in data["stock"]["rows"]], [product.id])
@@ -80,7 +83,10 @@ class TestAccess(SalesScreenCase):
 
         second = screen.with_context(allowed_company_ids=[self.other_company.id]).get_figures()
         self.assertEqual(second["company"]["id"], self.other_company.id)
-        self.assertEqual(second["revenue"]["30d"], {"amount": 1000.0, "order_count": 1})
+        self.assertEqual(
+            second["revenue"]["30d"],
+            {"amount": 1000.0, "order_count": 1, "order_count_label": "1 order"},
+        )
 
         with self.assertRaises(AccessError):
             self.env["ohb.sales.screen"].with_user(self.manager).with_context(
