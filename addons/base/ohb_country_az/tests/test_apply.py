@@ -80,8 +80,18 @@ class TestApplyAzerbaijan(TransactionCase):
 
     def test_new_product_has_no_taxes(self):
         product = self.env["product.product"].create({"name": "New product", "list_price": 100.0})
-        self.assertFalse(product.taxes_id)
-        self.assertFalse(product.supplier_taxes_id)
+        company_domain = self.env["account.tax"]._check_company_domain(self.company)
+        self.assertFalse(product.taxes_id.filtered_domain(company_domain))
+        self.assertFalse(product.supplier_taxes_id.filtered_domain(company_domain))
+
+    def test_accounts_have_no_default_taxes(self):
+        accounts = self.env["account.account"].search(
+            self.env["account.account"]._check_company_domain(self.company)
+        )
+        self.assertTrue(self.company.income_account_id)
+        self.assertFalse(self.company.income_account_id.tax_ids)
+        self.assertFalse(self.company.expense_account_id.tax_ids)
+        self.assertFalse(accounts.tax_ids)
 
     def test_customer_invoice_without_tax(self):
         product = self.env["product.product"].create({"name": "Sold product", "list_price": 100.0})

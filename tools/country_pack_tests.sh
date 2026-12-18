@@ -74,8 +74,29 @@ packs.apply(code)
 packs.apply(code, company=fresh)
 env.cr.commit()
 print("ohb-apply: ok")
+
+for company in env["res.company"].search([]):
+    company_env = env(context=dict(env.context, allowed_company_ids=[company.id]))
+    product = company_env["product.product"].create({"name": "Pack check", "list_price": 100.0})
+    customer = company_env["res.partner"].create({"name": "Pack check customer"})
+    invoice = company_env["account.move"].create(
+        {
+            "move_type": "out_invoice",
+            "partner_id": customer.id,
+            "invoice_line_ids": [(0, 0, {"product_id": product.id, "price_unit": 100.0})],
+        }
+    )
+    invoice.action_post()
+    line_taxes = invoice.invoice_line_ids.tax_ids
+    assert not line_taxes, f"company {company.id}: invoice line taxes {line_taxes.mapped('name')}"
+    assert invoice.state == "posted", invoice.state
+    assert invoice.amount_tax == 0.0, invoice.amount_tax
+    assert invoice.amount_total == invoice.amount_untaxed == 100.0, invoice.amount_total
+print("ohb-invoice: ok")
 PY
         pack_check "$step" "apply failed, see $apply_log" grep -q '^ohb-apply: ok' "$apply_log"
+        pack_check "$step" "invoice after apply carries tax, see $apply_log" \
+            grep -q '^ohb-invoice: ok' "$apply_log"
         if grep -E "$error_line" "$apply_log" >&2; then
             echo "FAIL $step: ERROR or CRITICAL lines in $apply_log" >&2
             failed=1
@@ -83,12 +104,14 @@ PY
 
         rows="$(pack_sql "$db_name" "select cur.name, c.chart_template,
                 c.account_sale_tax_id is null, c.account_purchase_tax_id is null,
-                (select count(*) from account_tax t where t.company_id = c.id and t.active)
+                (select count(*) from account_tax t where t.company_id = c.id and t.active),
+                (select count(*) from account_account_tax_default_rel r
+                    join account_tax t on t.id = r.tax_id where t.company_id = c.id)
             from res_company c join res_currency cur on cur.id = c.currency_id order by c.id")"
         companies=0
         taxes=0
         while IFS='|' read -r -a row; do
-            [ "${#row[@]}" -eq 5 ] || continue
+            [ "${#row[@]}" -eq 6 ] || continue
             companies=$((companies + 1))
             taxes=$((taxes + row[4]))
             pack_check "$step" "company $companies: currency ${row[0]}, expected $currency" \
@@ -98,6 +121,8 @@ PY
             pack_check "$step" "company $companies: default sale or purchase tax is set" \
                 test "${row[2]}${row[3]}" = "tt"
             pack_check "$step" "company $companies: no active tax" test "${row[4]}" -gt 0
+            pack_check "$step" "company $companies: ${row[5]} accounts carry default taxes" \
+                test "${row[5]}" -eq 0
         done <<<"$rows"
         pack_check "$step" "expected 2 companies, found $companies" test "$companies" -eq 2
         languages="$(pack_sql "$db_name" "select count(*) from res_lang where active

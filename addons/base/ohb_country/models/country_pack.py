@@ -206,11 +206,11 @@ class OhbCountryPack(models.AbstractModel):
                     env["ohb.country.pack"]._clear_default_taxes(target, True)
 
     @api.model
-    def _clear_default_taxes(self, company, include_products):
+    def _clear_default_taxes(self, company, include_records):
         set_fields = {fname: False for fname in DEFAULT_TAX_FIELDS if company[fname]}
         if set_fields:
             company.write(set_fields)
-        if not include_products:
+        if not include_records:
             return
         taxes = (
             self.env["account.tax"]
@@ -235,6 +235,14 @@ class OhbCountryPack(models.AbstractModel):
                     ],
                 }
             )
+        accounts = (
+            self.env["account.account"]
+            .sudo()
+            .with_context(active_test=False)
+            .search([("tax_ids", "in", taxes.ids)])
+        )
+        for account in accounts:
+            account.write({"tax_ids": [Command.unlink(t.id) for t in account.tax_ids & taxes]})
 
     @api.model
     def _apply_timezone(self, company, timezone):

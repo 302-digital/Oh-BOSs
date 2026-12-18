@@ -72,16 +72,28 @@ or purchase tax, new products carry no customer or vendor tax, invoice lines car
 invoice totals have no tax amount. The taxes shipped by the chart are created, stay active and
 can be selected by hand; they are only not defaults.
 
-`account` fills empty default taxes when it loads a chart, and copies them onto existing
-products. `_apply_tax_defaults` clears both right after loading. A company created with a
-country in the same transaction also gets a chart reload queued by `account` for commit time;
-`apply()` registers its own clean-up after it, so the reload cannot bring the defaults back.
-`tools/country_pack_tests.sh` checks this on a committed database outside test mode.
+Default taxes reach a document from three places, and `_apply_tax_defaults` clears all three
+for the company's own taxes right after the chart is loaded:
 
-A later tax-regime choice plugs into `_apply_tax_defaults`: a VAT regime would set the chart's
-VAT 18% sale and purchase taxes as company defaults instead of clearing them; a simplified regime
-keeps the v1 behaviour, because `l10n_aze` has no invoice-level tax for the 2% simplified tax
-(it is a turnover tax), only a fiscal position for purchases from simplified-tax suppliers.
+- the company's default sale and purchase tax, which `account` fills when it loads a chart;
+- product taxes, onto which `account` copies those defaults for existing products;
+- account default taxes (`account.account.tax_ids`): an invoice line whose product has no tax
+  of the company takes the taxes of its income or expense account. `l10n_aze` sets VAT 18% on
+  its income accounts (601-603) and on its cost and expense accounts (701-731).
+
+A product without a company also receives the default taxes of every other company in the
+database when it is created; those taxes never apply to documents of this company.
+
+A company created with a country in the same transaction also gets a chart reload queued by
+`account` for commit time. `apply()` registers its own clean-up after it, so the reload cannot
+bring any of the three back. `tools/country_pack_tests.sh` checks this on a committed database
+outside test mode.
+
+A later tax-regime choice plugs into `_apply_tax_defaults`. A VAT regime would set the chart's
+VAT 18% sale and purchase taxes as company defaults and keep the account default taxes instead of
+clearing them. A simplified regime keeps the v1 behaviour: `l10n_aze` has no invoice-level tax
+for the 2% simplified tax (it is a turnover tax), only a fiscal position for purchases from
+simplified-tax suppliers.
 
 ## Adding a country
 
@@ -110,8 +122,10 @@ Nothing else changes: `available()` finds the pack, and `tools/run_tests.sh` pic
 2. installs the module on a second fresh database without test mode, runs `apply(<code>)` through
    `odoo shell` on the main company and on a company created with the country in the same
    transaction, commits, and then checks with `psql` that every company has the pack currency
-   and chart, no default sale or purchase tax and at least one active tax, and that the three
-   languages are active.
+   and chart, no default sale or purchase tax at least one active tax and no account with a default
+   tax, and that the three languages are active. After the commit it posts a customer invoice
+   for a new product in every company and fails if a line has a tax or the invoice has a tax
+   amount.
 
 The pack modules are also installed and tested together with all other own modules in the
 combined run.
