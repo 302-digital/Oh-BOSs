@@ -15,6 +15,27 @@ def _all_implied(group):
     return group.env["res.groups"].browse(seen)
 
 
+def _storable_product(env, name):
+    return (
+        env["product.product"].sudo().create({"name": name, "type": "consu", "is_storable": True})
+    )
+
+
+def _adjust_stock(env, user, product, location, first_qty, second_qty):
+    quants = env["stock.quant"].with_user(user).with_context(inventory_mode=True)
+    quant = quants.create(
+        {
+            "product_id": product.id,
+            "location_id": location.id,
+            "inventory_quantity_auto_apply": first_qty,
+        }
+    )
+    stock = env["stock.quant"].with_user(user)
+    after_create = stock._get_available_quantity(product, location)
+    quant.with_user(user).write({"inventory_quantity_auto_apply": second_qty})
+    return after_create, stock._get_available_quantity(product, location)
+
+
 @tagged("post_install", "-at_install")
 class TestRolesStructure(TransactionCase):
     @classmethod
@@ -67,12 +88,63 @@ class TestRolesStructure(TransactionCase):
         self.assertIn(self.manager_group, self.owner_group.implied_ids)
         self.assertIn(self.manager_group, closure)
 
+    def test_sale_manager_group_is_owner_only(self):
+        sale_manager = self.env.ref("sales_team.group_sale_manager")
+        self.assertIn(sale_manager, _all_implied(self.owner_group))
+        self.assertNotIn(sale_manager, _all_implied(self.manager_group))
+        self.assertNotEqual(sale_manager, self.manager_group)
+
     def test_admin_is_owner(self):
         admin = self.env.ref("base.user_admin")
         self.assertTrue(
             admin.has_group("ohb_roles.group_ohb_owner"),
             "Built-in admin must have the Owner role after install",
         )
+
+
+@tagged("post_install", "-at_install")
+class TestOwnerDecisionDefaults(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.owner_closure = _all_implied(cls.env.ref("ohb_roles.group_ohb_owner"))
+
+    def test_owner_implies_system_group(self):
+        self.assertIn(self.env.ref("base.group_system"), self.owner_closure)
+
+    def test_owner_does_not_imply_accountant_group(self):
+        self.assertNotIn(self.env.ref("account.group_account_user"), self.owner_closure)
+
+
+@tagged("post_install", "-at_install")
+class TestSelfRegisteredUserHasNoRole(TransactionCase):
+    def test_portal_template_user_holds_no_role(self):
+        template = self.env.ref("base.template_portal_user_id")
+        self.assertTrue(template.has_group("base.group_portal"))
+        self.assertFalse(template.has_group("ohb_roles.group_ohb_manager"))
+        self.assertFalse(template.has_group("ohb_roles.group_ohb_owner"))
+
+    def test_user_created_from_portal_template_has_no_access(self):
+        user = (
+            self.env["res.users"]
+            .sudo()
+            ._create_user_from_template(
+                {
+                    "login": "ohb_self_registered",
+                    "name": "OHB Self Registered",
+                    "email": "ohb_self_registered@example.com",
+                }
+            )
+        )
+        self.assertTrue(user.has_group("base.group_portal"))
+        self.assertFalse(user.has_group("base.group_user"))
+        self.assertFalse(user.has_group("ohb_roles.group_ohb_manager"))
+        self.assertFalse(user.has_group("ohb_roles.group_ohb_owner"))
+        other = self.env["res.partner"].sudo().create({"name": "OHB Other Customer"})
+        order = self.env["sale.order"].sudo().create({"partner_id": other.id})
+        self.assertFalse(order.with_user(user).has_access("read"))
+        product = self.env["product.template"].sudo().create({"name": "OHB Portal Product"})
+        self.assertFalse(product.with_user(user).has_access("write"))
 
 
 @tagged("post_install", "-at_install")
@@ -196,8 +268,13 @@ class TestManagerAccess(TransactionCase):
 
     def test_settings_menu_not_visible_to_manager(self):
         menu = self.env.ref("base.menu_administration")
-        visible = self.env["ir.ui.menu"].with_user(self.manager).search([("id", "=", menu.id)])
-        self.assertFalse(visible, "Settings root menu must not be visible to Manager")
+        roots = self.env["ir.ui.menu"].with_user(self.manager).get_user_roots()
+        self.assertNotIn(menu, roots, "Settings app must not be in the Manager app list")
+
+    def test_settings_menu_visible_to_owner(self):
+        menu = self.env.ref("base.menu_administration")
+        roots = self.env["ir.ui.menu"].with_user(self.owner).get_user_roots()
+        self.assertIn(menu, roots, "Settings app must be in the Owner app list")
 
     def test_manager_can_confirm_sale_order(self):
         partner = self.env["res.partner"].sudo().create({"name": "OHB Test Customer"})
@@ -239,25 +316,13 @@ class TestManagerAccess(TransactionCase):
         self.assertEqual(product.name, "OHB Edited")
 
     def test_manager_can_update_stock_quantity(self):
-        product = (
-            self.env["product.product"]
-            .sudo()
-            .create({"name": "OHB Stock Product", "type": "product"})
-        )
+        product = _storable_product(self.env, "OHB Stock Product")
         location = self.env.ref("stock.stock_location_stock")
-        quant = (
-            self.env["stock.quant"]
-            .with_user(self.manager)
-            .create(
-                {
-                    "product_id": product.id,
-                    "location_id": location.id,
-                    "quantity": 5.0,
-                }
-            )
+        after_create, after_write = _adjust_stock(
+            self.env, self.manager, product, location, 5.0, 10.0
         )
-        quant.with_user(self.manager).write({"quantity": 10.0})
-        self.assertEqual(quant.quantity, 10.0)
+        self.assertEqual(after_create, 5.0)
+        self.assertEqual(after_write, 10.0)
 
     def test_manager_can_work_crm_lead(self):
         partner = self.env["res.partner"].sudo().create({"name": "OHB Lead Partner"})
@@ -385,25 +450,11 @@ class TestOwnerAccess(TransactionCase):
         self.assertEqual(product.name, "OHB Owner Edited")
 
     def test_owner_can_update_stock_and_work_lead(self):
-        product = (
-            self.env["product.product"]
-            .sudo()
-            .create({"name": "OHB Owner Stock", "type": "product"})
-        )
+        product = _storable_product(self.env, "OHB Owner Stock")
         location = self.env.ref("stock.stock_location_stock")
-        quant = (
-            self.env["stock.quant"]
-            .with_user(self.owner)
-            .create(
-                {
-                    "product_id": product.id,
-                    "location_id": location.id,
-                    "quantity": 3.0,
-                }
-            )
-        )
-        quant.with_user(self.owner).write({"quantity": 7.0})
-        self.assertEqual(quant.quantity, 7.0)
+        after_create, after_write = _adjust_stock(self.env, self.owner, product, location, 3.0, 7.0)
+        self.assertEqual(after_create, 3.0)
+        self.assertEqual(after_write, 7.0)
 
         partner = self.env["res.partner"].sudo().create({"name": "OHB Owner Lead Partner"})
         lead = (
@@ -415,9 +466,5 @@ class TestOwnerAccess(TransactionCase):
         self.assertEqual(lead.name, "OHB Owner Lead Updated")
 
     def test_owner_can_open_settings(self):
-        can_create = (
-            self.env["res.config.settings"]
-            .with_user(self.owner)
-            .check_access_rights("create", raise_exception=False)
-        )
+        can_create = self.env["res.config.settings"].with_user(self.owner).has_access("create")
         self.assertTrue(can_create, "Owner must have create access on res.config.settings")

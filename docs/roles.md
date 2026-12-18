@@ -59,6 +59,8 @@ A module in the common layer that adds features follows these steps:
    Configuration, credentials, tokens, anything under Settings, finance rules go to Owner only.
 5. Never make your group imply a role group (direction is role -> feature group only).
 6. For "owner only" menus or buttons: `groups="ohb_roles.group_ohb_owner"` on the element is acceptable.
+7. Modules that gate on `sales_team.group_sale_manager` (menus, server-side checks) are Owner-only by
+   construction: Owner implies that group, Manager does not.
 
 ## Action table
 
@@ -113,3 +115,25 @@ Manager and Owner. Select one and save. Only one role per user is enforced by th
 To check programmatically: `user.has_group("ohb_roles.group_ohb_manager")` returns True for both
 Manager and Owner (Owner implies Manager); `user.has_group("ohb_roles.group_ohb_owner")` returns
 True only for Owner.
+
+## Public sign-up is not closed by roles
+
+Installing Sales pulls in `portal` and `auth_signup`, and `auth_signup` leaves public sign-up open
+(`auth_signup.invitation_scope = b2c`). The roles do not change that. A self-registered user is created
+by copying the portal template user (`base.template_portal_user_id`, see
+`auth_signup/models/res_users.py`, `_signup_create_user` and `_create_user_from_template`), so it holds
+only `base.group_portal`: neither Manager nor Owner, not even `base.group_user`. Portal ACL and record rules
+limit it to its own sale orders and give it no write access on products. Closing sign-up itself is handled
+outside this module. The tests `TestSelfRegisteredUserHasNoRole` create a user from the template through
+`_create_user_from_template` (no mail, no HTTP) and check group membership and access.
+
+## Defaults that are easy to change
+
+Two owner decisions are pending. The current behaviour is the default. Each is one line in
+`security/ohb_roles_security.xml` plus the matching test in `tests/test_roles.py`, class
+`TestOwnerDecisionDefaults`.
+
+| Decision | Default | Change |
+|---|---|---|
+| Owner implies `base.group_system` | yes: required for Settings, users and company; consequence: technical menus and full admin | Remove the line `(4, ref('base.group_system')),` from `group_ohb_owner`; delete `test_owner_implies_system_group`. Without it Owner cannot manage users or company, so also revisit `TestOwnerAccess`. |
+| Owner implies `account.group_account_user` | no: invoices and journal/tax setup only | Add the line `(4, ref('account.group_account_user')),` to `group_ohb_owner`; replace `test_owner_does_not_imply_accountant_group` with an `assertIn`. Gives the full accounting views. |
