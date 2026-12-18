@@ -142,9 +142,10 @@ writable. Bank accounts of the company partner and deleting the partner are alre
 (`res.partner.bank` is read-only and `res.partner` has no unlink for him). A side effect: editing a child
 contact of the company partner so that its address syncs upward to the company partner is denied too:
 `_fields_sync` writes a `contact`-type child's address to its parent whenever the child's address fields
-changed (or the parent was set) and differ from the parent's, so a Manager who creates or edits such a child
-gets the "only an administrator" error. Use another address type (delivery, invoice, other) for the contact,
-or ask the Owner.
+changed and differ from the parent's. So a Manager who edits such a child's address, or creates one while the
+company has no address, gets the "only an administrator" error; when the company has an address, a newly
+created `contact`-type child simply takes the company's address. Use another address type (delivery, invoice,
+other) for the contact, or ask the Owner.
 
 Not guaranteed: optional modules that add other company-identity storage (their own models or fields not
 related to the company partner) are outside these guards and need their own protection.
