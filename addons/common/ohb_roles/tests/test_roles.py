@@ -346,6 +346,25 @@ class TestManagerAccess(TransactionCase):
         self.assertTrue(logo.exists())
         self.assertEqual(logo.raw, before)
 
+    def test_manager_cannot_create_logo_attachment_through_context_defaults(self):
+        company = self.env["res.company"].sudo().create({"name": "OHB Logoless Co"})
+        partner = company.partner_id
+        partner.image_1920 = False
+        self.assertFalse(partner.image_1920)
+        attachments = (
+            self.env["ir.attachment"]
+            .with_user(self.manager)
+            .with_context(
+                default_res_model="res.partner",
+                default_res_id=partner.id,
+                default_res_field="image_1920",
+            )
+        )
+        with self.assertRaises(AccessError):
+            attachments.create({"name": "logo", "raw": b"hacked"})
+        partner.invalidate_recordset()
+        self.assertFalse(partner.image_1920)
+
     def test_manager_cannot_change_company_attachment_of_company_record(self):
         company = self.env.company
         attachment = (

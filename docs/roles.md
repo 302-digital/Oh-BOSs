@@ -131,7 +131,8 @@ holds `base.group_erp_manager` (Owner does through `base.group_system`), the gua
 2. `res.partner._handle_first_contact_creation` (used by contact import) does nothing when the parent is a
    company partner, so creating or importing the first contact under the company cannot copy its address
    onto the company. Adding the contact itself still works.
-3. `ir.attachment` `create`, `write` and `unlink` raise `AccessError` for attachments of an identity field
+3. `ir.attachment` `create` (checked on the created records, so context defaults such as `default_res_id`
+   are covered), `write` and `unlink` raise `AccessError` for attachments of an identity field
    (the logo and its size variants) of a company partner, including re-pointing an existing attachment onto
    one. Ordinary attachments of the company partner, such as chatter files, are not affected. Attachments of
    `res.company` fields are already refused because Manager has no write access on `res.company`.
@@ -139,7 +140,11 @@ holds `base.group_erp_manager` (Owner does through `base.group_system`), the gua
 Other fields of the company partner (notes, ordinary sales and messaging) and all other partners stay
 writable. Bank accounts of the company partner and deleting the partner are already denied by ACL for Manager
 (`res.partner.bank` is read-only and `res.partner` has no unlink for him). A side effect: editing a child
-contact of the company partner so that its address syncs upward to the company partner is denied too.
+contact of the company partner so that its address syncs upward to the company partner is denied too:
+`_fields_sync` writes a `contact`-type child's address to its parent whenever the child's address fields
+changed (or the parent was set) and differ from the parent's, so a Manager who creates or edits such a child
+gets the "only an administrator" error. Use another address type (delivery, invoice, other) for the contact,
+or ask the Owner.
 
 Not guaranteed: optional modules that add other company-identity storage (their own models or fields not
 related to the company partner) are outside these guards and need their own protection.

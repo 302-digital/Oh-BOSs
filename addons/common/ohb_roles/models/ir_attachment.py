@@ -25,10 +25,10 @@ class IrAttachment(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        self._ohb_check_company_identity(
-            (vals.get("res_model"), vals.get("res_id"), vals.get("res_field")) for vals in vals_list
-        )
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        if records and self.env["res.partner"]._ohb_guard_active():
+            self._ohb_check_company_identity(records._ohb_current_targets())
+        return records
 
     def write(self, vals):
         if self and self.env["res.partner"]._ohb_guard_active():
