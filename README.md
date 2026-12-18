@@ -103,6 +103,8 @@ unless that tag already exists.
   upgrades, ArgoCD and kubectl paths, registry
 - [docs/image.md](docs/image.md) -- build stages, what is pinned, how to bump
   each pin, how to build locally, database environment variables
+- [docs/country-packs.md](docs/country-packs.md) -- country pack contract and API, how to
+  add a country, Azerbaijan pack sources
 
 ## License
 

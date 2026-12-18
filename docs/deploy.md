@@ -141,11 +141,49 @@ database is empty, so `migrate` installs `ODOO_MODULES`. Log in at the ingress
 host with the `admin` user and the password from `admin_user_password`. A
 stand never starts with `admin`/`admin`.
 
-Public sign-up: no Oh BOSs module installs `auth_signup` (it comes with
-modules such as `portal` or `website`). If it gets installed, its
-`auth_signup.invitation_scope` default `b2b` (invitation only) keeps sign-up
-closed. Nothing in the build changes that setting. This is a guard in the
-documentation only: CI never installs `auth_signup`, so it does not prove it.
+Public sign-up is closed by default. `auth_signup` (pulled in by `portal`,
+`website` and, through the sales modules, by Oh BOSs itself) ships with
+`auth_signup.invitation_scope = b2c`, which lets anyone create a portal user.
+The common-layer module `ohb_signup_policy` depends on `auth_signup`, is
+`auto_install`, and sets the parameter to `b2b` (invitation only) once, in
+`noupdate` data that Odoo runs only when the module is installed. An upgrade
+never touches it again, so an owner who turns sign-up on (Settings, Customer
+Account, Free sign up) keeps that choice. CI proves it: `tools/run_tests.sh`
+installs `ohb_common,ohb_sales_screen` on a fresh database, checks that
+`ohb_signup_policy` was installed automatically with `b2b`, and its
+`assert-*` steps fail if sign-up is open.
+
+Auto-install happens only when a module is installed that brings in
+`auth_signup`. A database that already has `auth_signup` installed and gets
+this image does not install `ohb_signup_policy` on `-u`, and `migrate`
+installs only what `ODOO_MODULES` lists. Add `ohb_signup_policy` to
+`ODOO_MODULES` on such stands: the next start installs it and closes sign-up
+once (an owner choice of `b2c` made earlier is overwritten at that moment). A
+stand that already set `b2b` by hand needs nothing, but listing the module is
+harmless. The default `ODOO_MODULES=ohb_common` does not install
+`auth_signup`, so it needs no change.
+
+Later installs: installing from the UI any app that depends on `mail` pulls in
+`auth_signup`, and the policy auto-installs with it, provided the database's
+module list knows the module (`migrate`'s `-u` refreshes the list on every
+image revision).
+
+`--reinit` of `ohb_signup_policy` or `auth_signup` reloads data in init mode
+and resets the parameter to `b2b`, overriding an owner's `b2c`.
+
+Known gap (storefront): once `website` is installed, it overrides
+`_get_signup_invitation_scope` to return `current_website.auth_signup_uninvited
+or super()`. That website field has only `b2b`/`b2c` and defaults to `b2b`, so
+the parameter is no longer read. `website_sale`'s `post_init_hook` sets every
+website to `b2c`, and `website_forum` data sets the parameter to `b2c`. With
+`website_sale` this module therefore does not close sign-up, and the
+parameter-only CI check would still pass. The storefront work must add an
+`auto_install` bridge (depends on `ohb_signup_policy` and `website_sale`) that
+sets every existing and new website to `b2b`, and extend the CI sign-up check
+to every website's `auth_signup_uninvited`.
+
+Known issue: `/web/reset_password` answers "No account found for this login"
+for an unknown login, so anyone can learn whether a login exists. No fix yet.
 
 Upgrade: the Secret `ohb-odoo` must contain the key `admin_user_password`
 before you move a stand to an image that has this contract. The reference is a
