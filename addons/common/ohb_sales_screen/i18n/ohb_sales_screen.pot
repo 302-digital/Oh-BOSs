@@ -1,0 +1,202 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+#	* ohb_sales_screen
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 08:00+0000\n"
+"PO-Revision-Date: 2026-12-15 08:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+msgid "30 days"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+msgid "7 days"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Average"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Bot funnel"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+msgid "Carts"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+msgid "Dialogs"
+msgstr ""
+
+#. module: ohb_sales_screen
+#: model:ir.model.fields,field_description:ohb_sales_screen.field_ohb_sales_screen__display_name
+msgid "Display Name"
+msgstr ""
+
+#. module: ohb_sales_screen
+#: model:ir.model.fields,field_description:ohb_sales_screen.field_ohb_sales_screen__id
+msgid "ID"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+msgid "Leads"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Loading..."
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Low stock"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "No orders in this period"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-python
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "No source"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Nothing is running low"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Open carts"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Orders"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Orders by source"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Out of stock:"
+msgstr ""
+
+#. module: ohb_sales_screen
+#: model:ir.model,name:ohb_sales_screen.model_ohb_sales_screen
+msgid "Owner sales screen"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Period"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Products:"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Retry"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Running low:"
+msgstr ""
+
+#. module: ohb_sales_screen
+#: model:ir.actions.client,name:ohb_sales_screen.action_sales_screen
+#: model:ir.ui.menu,name:ohb_sales_screen.menu_sales_screen_root
+msgid "Sales screen"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "The bot is not connected yet"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+msgid "The sales could not be loaded."
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.js:0
+msgid "Today"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-javascript
+#: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
+msgid "Top products"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-python
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "Unknown period: %s"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-python
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "You are not allowed to open the sales screen."
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-python
+#. Plural forms: write "category {text}" for every CLDR plural category of your language (zero, one, two, few, many, other); "other" is required, # is replaced by the number.
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "one {# order} other {# orders}"
+msgstr ""
