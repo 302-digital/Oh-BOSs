@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="layout" inherit_id="web.layout" name="Brand: page title and icon">
+        <xpath expr="//title" position="attributes">
+            <attribute name="t-esc">title or (res_company and res_company.browse()._ohb_brand_name()) or 'Oh BOSs'</attribute>
+        </xpath>
+        <xpath expr="//link[@rel='shortcut icon']" position="attributes">
+            <attribute name="t-att-href">x_icon or '/ohb_brand/icon/32'</attribute>
+            <attribute name="type">image/png</attribute>
+        </xpath>
+    </template>
+
+    <template id="webclient_bootstrap" inherit_id="web.webclient_bootstrap" name="Brand: web client shell">
+        <xpath expr="//meta[@name='theme-color']" position="attributes">
+            <attribute name="t-att-content">ohb_brand_theme_color or '#3d5a80'</attribute>
+        </xpath>
+        <xpath expr="//link[@rel='apple-touch-icon']" position="attributes">
+            <attribute name="href">/ohb_brand/icon/180</attribute>
+        </xpath>
+    </template>
+
+    <template id="login_layout" inherit_id="web.login_layout" name="Brand: login page">
+        <xpath expr="//t[@t-set='body_classname']" position="attributes">
+            <attribute name="t-value">'bg-100 o_ohb_login'</attribute>
+        </xpath>
+        <xpath expr="//img[contains(@t-attf-src, 'company_logo')]" position="attributes">
+            <attribute name="t-att-alt">res_company.browse()._ohb_brand_name()</attribute>
+            <attribute name="alt"/>
+        </xpath>
+        <xpath expr="//img[contains(@t-attf-src, 'company_logo')]" position="after">
+            <div class="o_ohb_login_name h5 mt-3 mb-0" t-out="res_company.browse()._ohb_brand_name()"/>
+        </xpath>
+        <xpath expr="//a[contains(@href, 'odoo.com')]" position="replace"/>
+        <xpath expr="//a[@href='/web/database/manager']" position="attributes">
+            <attribute name="class"/>
+        </xpath>
+    </template>
+
+    <template id="brand_promotion_message" inherit_id="web.brand_promotion_message" name="Brand: no vendor promotion">
+        <xpath expr="//t[@t-out]" position="replace"/>
+    </template>
+</odoo>

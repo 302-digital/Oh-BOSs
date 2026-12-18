@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_ohb_brand_palette_user,ohb.brand.palette user,model_ohb_brand_palette,base.group_user,1,0,0,0
+access_ohb_brand_palette_system,ohb.brand.palette system,model_ohb_brand_palette,base.group_system,1,1,1,1
