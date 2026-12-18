@@ -280,8 +280,8 @@ class TestManagerAccess(TransactionCase):
 
     def test_manager_can_write_unprotected_company_partner_field(self):
         partner = self.env.company.partner_id
-        partner.with_user(self.manager).write({"comment": "OHB note"})
-        self.assertEqual(partner.comment, "OHB note")
+        partner.with_user(self.manager).write({"ref": "OHB-REF"})
+        self.assertEqual(partner.ref, "OHB-REF")
 
     def test_manager_can_write_ordinary_customer(self):
         customer = self.env["res.partner"].sudo().create({"name": "OHB Ordinary Customer"})
@@ -304,6 +304,108 @@ class TestManagerAccess(TransactionCase):
         self.assertTrue(move.has_access("read"))
         for operation in ("create", "write", "unlink"):
             self.assertFalse(move.has_access(operation), operation)
+
+    def _partner_image_attachment(self, partner):
+        partner.sudo().image_1920 = TINY_IMAGE
+        return (
+            self.env["ir.attachment"]
+            .sudo()
+            .search(
+                [
+                    ("res_model", "=", "res.partner"),
+                    ("res_id", "=", partner.id),
+                    ("res_field", "=", "image_1920"),
+                ]
+            )
+        )
+
+    def test_manager_cannot_change_company_logo_attachment(self):
+        partner = self.env.company.partner_id
+        logo = self._partner_image_attachment(partner)
+        self.assertTrue(logo)
+        before = logo.raw
+        as_manager = logo.with_user(self.manager)
+        with self.assertRaises(AccessError):
+            as_manager.write({"raw": b"hacked"})
+        with self.assertRaises(AccessError):
+            as_manager.unlink()
+        with self.assertRaises(AccessError):
+            self.env["ir.attachment"].with_user(self.manager).create(
+                {
+                    "name": "logo",
+                    "res_model": "res.partner",
+                    "res_id": partner.id,
+                    "res_field": "image_1920",
+                    "raw": b"hacked",
+                }
+            )
+        customer = self.env["res.partner"].sudo().create({"name": "OHB Logo Customer"})
+        other = self._partner_image_attachment(customer)
+        with self.assertRaises(AccessError):
+            other.with_user(self.manager).write({"res_id": partner.id})
+        self.assertTrue(logo.exists())
+        self.assertEqual(logo.raw, before)
+
+    def test_manager_cannot_change_company_attachment_of_company_record(self):
+        company = self.env.company
+        attachment = (
+            self.env["ir.attachment"]
+            .sudo()
+            .create(
+                {
+                    "name": "background",
+                    "res_model": "res.company",
+                    "res_id": company.id,
+                    "res_field": "layout_background_image",
+                    "raw": b"original",
+                }
+            )
+        )
+        with self.assertRaises(AccessError):
+            attachment.with_user(self.manager).write({"raw": b"hacked"})
+        with self.assertRaises(AccessError):
+            attachment.with_user(self.manager).unlink()
+        self.assertEqual(attachment.raw, b"original")
+
+    def test_manager_can_attach_ordinary_file_and_change_customer_image(self):
+        partner = self.env.company.partner_id
+        attachment = (
+            self.env["ir.attachment"]
+            .with_user(self.manager)
+            .create(
+                {
+                    "name": "note.txt",
+                    "res_model": "res.partner",
+                    "res_id": partner.id,
+                    "raw": b"hello",
+                }
+            )
+        )
+        self.assertEqual(attachment.raw, b"hello")
+        customer = self.env["res.partner"].sudo().create({"name": "OHB Image Customer"})
+        customer.with_user(self.manager).write({"image_1920": TINY_IMAGE})
+        self.assertTrue(customer.image_1920)
+
+    def test_manager_cannot_set_company_address_through_first_contact(self):
+        company = self.env["res.company"].sudo().create({"name": "OHB Fresh Co"})
+        partner = company.partner_id
+        self.assertFalse(partner.street)
+        child = (
+            self.env["res.partner"]
+            .with_user(self.manager)
+            .create(
+                {
+                    "name": "OHB Employee Contact",
+                    "parent_id": partner.id,
+                    "type": "other",
+                    "street": "Contact Street 1",
+                }
+            )
+        )
+        child.with_user(self.manager)._handle_first_contact_creation()
+        self.assertFalse(partner.street)
+        child.sudo()._handle_first_contact_creation()
+        self.assertEqual(partner.street, "Contact Street 1")
 
     def test_manager_can_confirm_sale_order(self):
         partner = self.env["res.partner"].sudo().create({"name": "OHB Test Customer"})
@@ -500,6 +602,52 @@ class TestOwnerAccess(TransactionCase):
             self.assertIn(fname, fields_set)
         self.assertNotIn("comment", fields_set)
 
+    def test_owner_can_change_logo_through_company(self):
+        company = self.env.company
+        before = company.partner_id.sudo().image_1920
+        company.with_user(self.owner).write({"logo": TINY_IMAGE})
+        self.assertNotEqual(company.partner_id.sudo().image_1920, before)
+
     def test_owner_can_open_settings(self):
         can_create = self.env["res.config.settings"].with_user(self.owner).has_access("create")
         self.assertTrue(can_create, "Owner must have create access on res.config.settings")
+
+
+@tagged("post_install", "-at_install")
+class TestSalesScreenGate(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if "ohb.sales.screen" not in cls.env:
+            return
+        cls.menu = cls.env.ref("ohb_sales_screen.menu_sales_screen_root")
+        cls.manager = cls._user("ohb_screen_manager", "ohb_roles.group_ohb_manager")
+        cls.owner = cls._user("ohb_screen_owner", "ohb_roles.group_ohb_owner")
+
+    @classmethod
+    def _user(cls, login, group_xmlid):
+        return cls.env["res.users"].create(
+            {
+                "name": login,
+                "login": login,
+                "email": f"{login}@example.com",
+                "group_ids": [(6, 0, [cls.env.ref(group_xmlid).id])],
+            }
+        )
+
+    def setUp(self):
+        super().setUp()
+        if "ohb.sales.screen" not in self.env:
+            self.skipTest("ohb_sales_screen not installed")
+
+    def test_owner_sees_sales_screen_and_gets_figures(self):
+        visible = self.env["ir.ui.menu"].with_user(self.owner)._visible_menu_ids()
+        self.assertIn(self.menu.id, visible)
+        figures = self.env["ohb.sales.screen"].with_user(self.owner).get_figures("today")
+        self.assertIsInstance(figures, dict)
+
+    def test_manager_does_not_see_sales_screen_and_is_refused(self):
+        visible = self.env["ir.ui.menu"].with_user(self.manager)._visible_menu_ids()
+        self.assertNotIn(self.menu.id, visible)
+        with self.assertRaises(AccessError):
+            self.env["ohb.sales.screen"].with_user(self.manager).get_figures("today")

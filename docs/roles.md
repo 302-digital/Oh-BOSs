@@ -60,7 +60,9 @@ A module in the common layer that adds features follows these steps:
 5. Never make your group imply a role group (direction is role -> feature group only).
 6. For "owner only" menus or buttons: `groups="ohb_roles.group_ohb_owner"` on the element is acceptable.
 7. Modules that gate on `sales_team.group_sale_manager` (menus, server-side checks) are Owner-only by
-   construction: Owner implies that group, Manager does not.
+   construction: Owner implies that group, Manager does not. The optional module `ohb_sales_screen`
+   is one such case: its menu and `get_figures` are Owner-only, pinned by `TestSalesScreenGate`, which runs
+   only when that module is installed.
 
 ## Action table
 
@@ -111,22 +113,36 @@ but cannot create, edit, post or delete invoices directly. `test_manager_invoice
 the ACL half. The generation itself is not exercised by a test because the test database is not guaranteed to
 have a chart of accounts.
 
-## Shop identity is protected by one Python guard
+## Shop identity is protected by a small set of Python guards
 
 `res.company.name`, `logo`, `vat`, `email`, `phone`, `website`, `company_registry` and `bank_ids` are related
 fields of the company's partner, and the address fields have inverses that write to it. Writing them on the
 partner bypasses the ACL on `res.company`, and `sales_team.group_sale_salesman` can write `res.partner`.
-Stock Odoo guards only partners that have users.
+Stock Odoo guards only partners that have users, and attachment access follows write access on the linked
+record only.
 
-The module therefore has one Python file, `models/res_partner.py`. It extends `res.partner.write`: unless the
-environment is superuser or the user holds `base.group_erp_manager` (Owner does through `base.group_system`),
-it raises `AccessError` when a record is the partner of a `res.company` and the values touch an identity field.
-The set is computed from the model: every `res.company` field related to `partner_id.<field>`, the company
-address fields, the image size variants of `image_1920`, plus `active`, `parent_id`, `is_company` and
-`company_id`. Other fields of the company partner (notes, ordinary sales and messaging) and all other partners
-stay writable. Bank accounts of the company partner and deleting the partner are already denied by ACL for
-Manager (`res.partner.bank` is read-only and `res.partner` has no unlink for him). A side effect: editing a
-child contact of the company partner so that its address syncs upward to the company partner is denied too.
+The module therefore has two Python files under `models/`. Unless the environment is superuser or the user
+holds `base.group_erp_manager` (Owner does through `base.group_system`), the guards cover exactly this:
+
+1. `res.partner.write` raises `AccessError` when a record is the partner of a `res.company` and the values
+   touch an identity field. The set is computed from the model and cached: every `res.company` field related
+   to `partner_id.<field>`, the company address fields, the image size variants of `image_1920`, plus
+   `active`, `parent_id`, `is_company` and `company_id`.
+2. `res.partner._handle_first_contact_creation` (used by contact import) does nothing when the parent is a
+   company partner, so creating or importing the first contact under the company cannot copy its address
+   onto the company. Adding the contact itself still works.
+3. `ir.attachment` `create`, `write` and `unlink` raise `AccessError` for attachments of an identity field
+   (the logo and its size variants) of a company partner, including re-pointing an existing attachment onto
+   one. Ordinary attachments of the company partner, such as chatter files, are not affected. Attachments of
+   `res.company` fields are already refused because Manager has no write access on `res.company`.
+
+Other fields of the company partner (notes, ordinary sales and messaging) and all other partners stay
+writable. Bank accounts of the company partner and deleting the partner are already denied by ACL for Manager
+(`res.partner.bank` is read-only and `res.partner` has no unlink for him). A side effect: editing a child
+contact of the company partner so that its address syncs upward to the company partner is denied too.
+
+Not guaranteed: optional modules that add other company-identity storage (their own models or fields not
+related to the company partner) are outside these guards and need their own protection.
 
 ## Owner has `base.group_system`
 
