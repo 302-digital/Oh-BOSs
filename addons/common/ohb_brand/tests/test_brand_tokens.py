@@ -1,10 +1,9 @@
 import random
 import re
 
+from odoo.addons.ohb_brand.models import brand_tokens
 from odoo.tests import TransactionCase, tagged
 from odoo.tools.misc import file_open
-
-from odoo.addons.ohb_brand.models import brand_tokens
 
 
 @tagged("post_install", "-at_install")
@@ -27,12 +26,32 @@ class TestBrandTokens(TransactionCase):
 
     def test_hostile_seeds_keep_contrast(self):
         hostile = [
-            {"primary": "#ffff00", "secondary": "#ffffff", "background": "#ffffff", "text": "#eeeeee"},
-            {"primary": "#000000", "secondary": "#000000", "background": "#000000", "text": "#111111"},
-            {"primary": "#777777", "secondary": "#777777", "background": "#777777", "text": "#777777"},
-            {"primary": "#ff0000", "secondary": "#00ff00", "background": "#0000ff", "text": "#ff00ff"},
+            {
+                "primary": "#ffff00",
+                "secondary": "#ffffff",
+                "background": "#ffffff",
+                "text": "#eeeeee",
+            },
+            {
+                "primary": "#000000",
+                "secondary": "#000000",
+                "background": "#000000",
+                "text": "#111111",
+            },
+            {
+                "primary": "#777777",
+                "secondary": "#777777",
+                "background": "#777777",
+                "text": "#777777",
+            },
+            {
+                "primary": "#ff0000",
+                "secondary": "#00ff00",
+                "background": "#0000ff",
+                "text": "#ff00ff",
+            },
         ]
-        rng = random.Random(42)
+        rng = random.Random(42)  # noqa: S311
         hostile += [
             {seed: f"#{rng.randrange(1 << 24):06x}" for seed in brand_tokens.SEEDS}
             for _ in range(500)

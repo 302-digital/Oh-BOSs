@@ -34,9 +34,7 @@ class ResCompany(models.Model):
     ohb_brand_background = fields.Char(
         string="Background colour", default=brand_tokens.DEFAULT_SEEDS["background"]
     )
-    ohb_brand_text = fields.Char(
-        string="Text colour", default=brand_tokens.DEFAULT_SEEDS["text"]
-    )
+    ohb_brand_text = fields.Char(string="Text colour", default=brand_tokens.DEFAULT_SEEDS["text"])
     ohb_brand_icon = fields.Image(
         string="App icon",
         max_width=1024,
@@ -140,7 +138,10 @@ class ResCompany(models.Model):
             )
         result = super().write(vals)
         if changed:
-            if not self.env.context.get("ohb_brand_starting") and "ohb_brand_customized" not in vals:
+            if (
+                not self.env.context.get("ohb_brand_starting")
+                and "ohb_brand_customized" not in vals
+            ):
                 super(ResCompany, changed).write({"ohb_brand_customized": True})
             self._ohb_brand_refresh_assets()
         return result

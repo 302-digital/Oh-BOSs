@@ -12,9 +12,7 @@ class ResConfigSettings(models.TransientModel):
     )
     ohb_brand_primary = fields.Char(related="company_id.ohb_brand_primary", readonly=False)
     ohb_brand_secondary = fields.Char(related="company_id.ohb_brand_secondary", readonly=False)
-    ohb_brand_background = fields.Char(
-        related="company_id.ohb_brand_background", readonly=False
-    )
+    ohb_brand_background = fields.Char(related="company_id.ohb_brand_background", readonly=False)
     ohb_brand_text = fields.Char(related="company_id.ohb_brand_text", readonly=False)
     ohb_brand_palette_id = fields.Many2one("ohb.brand.palette", string="Preset")
     ohb_brand_contrast_warnings = fields.Text(

@@ -1,6 +1,5 @@
-from odoo.http import request
-
 from odoo.addons.web.controllers.webmanifest import WebManifest
+from odoo.http import request
 
 from .main import ICON_SIZES
 
