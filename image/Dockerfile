@@ -49,4 +49,6 @@ COPY --from=fetch /out/oca/THIRD_PARTY.json /opt/ohb/THIRD_PARTY.json
 COPY --from=fetch /out/addons /opt/ohb/addons
 COPY --from=fetch /out/odoo.conf /etc/odoo/odoo.conf
 
+ENV OHB_REVISION=${OHB_REVISION}
+
 USER 100

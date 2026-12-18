@@ -27,6 +27,7 @@ addons/base/    layer 1 Odoo modules
 addons/common/  layer 2 Odoo modules
 addons/niche/   layer 3 niche packs (one module per niche)
 image/          Dockerfile, odoo.conf, vendored OCA pins, Python requirements
+deploy/         Kustomize manifests and stand script for Kubernetes
 tools/          build and check scripts, pytest suite for the tools
 docs/           architecture, licensing, image maintenance notes
 .github/        CI workflow
@@ -69,11 +70,12 @@ the network with `docker network rm ohb-local` when done.
 
 ## Continuous integration
 
-CI runs on every pull request and on every push to `main`. Three jobs run on
+CI runs on every pull request, every push to `main` and on manual dispatch. Four jobs run on
 `ubuntu-24.04`:
 
 **lint** -- ruff check and format, hadolint on `image/Dockerfile`, shellcheck
-on `tools/*.sh`, actionlint on the workflow itself. All tools are downloaded
+on `tools/*.sh` and `deploy/` scripts, actionlint on the workflow itself,
+kubeconform on the rendered manifests. All tools are downloaded
 at pinned versions with sha256 verification.
 
 **checks** -- pytest suite for the tool scripts, then `check_layers`,
@@ -82,8 +84,12 @@ scan for leaked secrets.
 
 **image** -- runs only after lint and checks pass. Builds the Docker image,
 runs `tools/run_tests.sh` (installs OCA modules, runs own module tests), and
-uploads the Odoo logs as a build artifact. The image is not pushed to any
-registry.
+uploads the Odoo logs as a build artifact. On pushes to `main` and manual
+runs, the tested image is saved for the next job.
+
+**publish** -- runs only for non-PR events in the upstream repository. Loads the
+tested image, verifies its id, and pushes it to GHCR tagged with the commit sha
+unless that tag already exists.
 
 ## Documentation
 
@@ -93,6 +99,8 @@ registry.
   a module, how the layer check works, paths in the image
 - [docs/licensing.md](docs/licensing.md) -- LGPL-3/AGPL-3 split, third-party
   module table, Python package licenses
+- [docs/deploy.md](docs/deploy.md) -- Kubernetes deployment contract, first install,
+  upgrades, ArgoCD and kubectl paths, registry
 - [docs/image.md](docs/image.md) -- build stages, what is pinned, how to bump
   each pin, how to build locally, database environment variables
 
