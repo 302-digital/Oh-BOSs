@@ -1,6 +1,8 @@
+import json
 from unittest.mock import patch
 
 from odoo import Command
+from odoo.service.model import call_kw
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 LANGUAGES = ("en_US", "ru_RU", "az_AZ")
@@ -157,3 +159,21 @@ class TestApplyAzerbaijan(TransactionCase):
         self.assertFalse(self.company.account_sale_tax_id)
         self.assertFalse(self.company.account_purchase_tax_id)
         self.assertEqual(self.packs.applied(), "az")
+
+    def test_rpc_apply_with_company_id(self):
+        target = self.env["res.company"].create({"name": "OHB Azerbaijan RPC"})
+        admin = self.env.ref("base.user_admin")
+        admin.company_ids = [Command.link(target.id)]
+        packs = self.env["ohb.country.pack"].with_user(admin)
+        rpc_context = {"context": {"allowed_company_ids": [target.id]}}
+        result = call_kw(packs, "apply", ["az", target.id], rpc_context)
+        self.assertIs(result, True)
+        self.assertEqual(call_kw(packs, "applied", [[target.id]], rpc_context), "az")
+        self.assertEqual(json.loads(json.dumps(result)), result)
+        self.assertEqual(target.country_id, self.env.ref("base.az"))
+        self.assertEqual(target.chart_template, "az")
+        self.assertEqual(target.currency_id.name, "AZN")
+        self.assertFalse(target.account_sale_tax_id)
+        self.assertFalse(target.account_purchase_tax_id)
+        target_packs = self.packs.with_context(allowed_company_ids=[target.id])
+        self.assertEqual(target_packs.applied(target.id), "az")
