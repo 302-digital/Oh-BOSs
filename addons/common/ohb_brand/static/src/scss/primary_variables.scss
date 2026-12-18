@@ -1,5 +1,9 @@
+@function ohb-luma($color) {
+    @return 0.2126 * red($color) + 0.7152 * green($color) + 0.0722 * blue($color);
+}
+
 @function ohb-away-from($color, $from, $amount) {
-    @if lightness($from) > 50 {
+    @if ohb-luma($from) > ohb-luma($color) {
         @return mix(#000000, $color, $amount);
     }
     @return mix(#ffffff, $color, $amount);
@@ -7,6 +11,19 @@
 
 $ohb-primary-hover: ohb-away-from($ohb-primary, $ohb-on-primary, 12%);
 $ohb-primary-active: ohb-away-from($ohb-primary, $ohb-on-primary, 20%);
+
+$ohb-navbar-bg: if($ohb-navbar-light, $ohb-card, $ohb-primary) !default;
+$ohb-navbar-text: if($ohb-navbar-light, $ohb-ink, $ohb-on-primary) !default;
+$ohb-navbar-hover: if(
+    $ohb-navbar-light,
+    $ohb-secondary,
+    ohb-away-from($ohb-navbar-bg, $ohb-navbar-text, 12%)
+) !default;
+$ohb-navbar-active: if(
+    $ohb-navbar-light,
+    $ohb-active-bg,
+    ohb-away-from($ohb-navbar-bg, $ohb-navbar-text, 20%)
+) !default;
 
 $ohb-font-families: ("Noto Sans", "Noto Sans Georgian", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
 
@@ -32,14 +49,14 @@ $o-component-active-border: $ohb-link;
 $o-font-family-sans-serif: o-add-unicode-support-font($ohb-font-families);
 $o-headings-font-family: o-add-unicode-support-font($ohb-font-families);
 
-$o-navbar-background: $ohb-primary;
-$o-navbar-border-bottom: 1px solid $ohb-primary-hover;
-$o-navbar-entry-color: $ohb-on-primary;
-$o-navbar-entry-color--hover: $ohb-on-primary;
-$o-navbar-entry-bg--hover: $ohb-primary-hover;
-$o-navbar-entry-color--active: $ohb-on-primary;
-$o-navbar-entry-bg--active: $ohb-primary-active;
-$o-navbar-brand-color: $ohb-on-primary;
+$o-navbar-background: $ohb-navbar-bg;
+$o-navbar-border-bottom: 1px solid $ohb-navbar-hover;
+$o-navbar-entry-color: $ohb-navbar-text;
+$o-navbar-entry-color--hover: $ohb-navbar-text;
+$o-navbar-entry-bg--hover: $ohb-navbar-hover;
+$o-navbar-entry-color--active: $ohb-navbar-text;
+$o-navbar-entry-bg--active: $ohb-navbar-active;
+$o-navbar-brand-color: $ohb-navbar-text;
 
 $o-btns-bs-override: (
     "primary": (

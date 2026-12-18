@@ -61,9 +61,24 @@ class TestBrandTokens(TransactionCase):
                 self.assertEqual(brand_tokens.audit(brand_tokens.derive(seeds)), [])
 
     def test_adjustments_reported_for_unreadable_seeds(self):
-        found = brand_tokens.adjustments({"text": "#dddddd", "background": "#ffffff"})
+        seeds = {"text": "#dddddd", "background": "#ffffff", "secondary": "#ffffff"}
+        found = brand_tokens.adjustments(seeds)
         self.assertEqual([item["seed"] for item in found], ["text"])
         self.assertLess(found[0]["ratio"], brand_tokens.TEXT_RATIO)
+        self.assertEqual(found[0]["value"], brand_tokens.derive(seeds)["ink"])
+
+    def test_adjusted_text_also_reports_secondary_it_pushes(self):
+        seeds = {"text": "#dddddd", "background": "#ffffff", "secondary": "#e9edf2"}
+        tokens = brand_tokens.derive(seeds)
+        found = {item["seed"]: item for item in brand_tokens.adjustments(seeds)}
+        self.assertEqual(set(found), {"text", "secondary"})
+        self.assertEqual(found["secondary"]["value"], tokens["secondary"])
+        self.assertLess(
+            brand_tokens.contrast(seeds["secondary"], tokens["ink"]), brand_tokens.TEXT_RATIO
+        )
+        self.assertGreaterEqual(
+            brand_tokens.contrast(tokens["secondary"], tokens["ink"]), brand_tokens.TEXT_RATIO
+        )
 
     def test_bad_hex_rejected(self):
         for value in ("red", "#fff", "#12345g", "123456", "", None, "#1234567"):

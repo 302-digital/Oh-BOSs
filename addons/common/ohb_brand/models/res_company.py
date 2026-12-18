@@ -47,6 +47,13 @@ class ResCompany(models.Model):
         help="Set when the owner changes the colours; a niche starting palette then no "
         "longer applies.",
     )
+    ohb_brand_starting_palette_id = fields.Many2one(
+        "ohb.brand.palette",
+        string="Starting palette",
+        readonly=True,
+        ondelete="set null",
+        help="The palette a niche pack applied before the owner changed the colours.",
+    )
 
     @api.constrains(*COMPANY_SEED_FIELDS.values())
     def _check_ohb_brand_colors(self):
@@ -113,10 +120,27 @@ class ResCompany(models.Model):
         }
 
     @api.model
+    def ohb_brand_preview(self, seeds):
+        clean = {
+            seed: value.strip().lower()
+            for seed, value in (seeds or {}).items()
+            if seed in brand_tokens.SEEDS
+            and isinstance(value, str)
+            and brand_tokens.is_hex(value.strip())
+        }
+        return {
+            "tokens": brand_tokens.derive(clean),
+            "warnings": self._ohb_brand_contrast_warnings(clean),
+        }
+
+    @api.model
     def _ohb_brand_apply_starting_palette(self, palette):
         companies = self.sudo().search([("ohb_brand_customized", "=", False)])
         if companies:
             values = companies._ohb_brand_palette_values(palette)
+            values["ohb_brand_starting_palette_id"] = (
+                palette if isinstance(palette, int) else palette.id
+            )
             companies.with_context(ohb_brand_starting=True).write(values)
         return True
 
@@ -124,6 +148,15 @@ class ResCompany(models.Model):
         values = self._ohb_brand_palette_values(palette)
         values["ohb_brand_customized"] = True
         self.write(values)
+        return True
+
+    def _ohb_brand_reset_palette(self):
+        self.ensure_one()
+        return self.env.ref("ohb_brand.palette_neutral")
+
+    def ohb_brand_reset(self):
+        for company in self:
+            company.ohb_brand_apply_palette(company._ohb_brand_reset_palette())
         return True
 
     def write(self, vals):

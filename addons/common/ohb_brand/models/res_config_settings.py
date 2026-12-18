@@ -44,6 +44,5 @@ class ResConfigSettings(models.TransientModel):
 
     def action_ohb_brand_reset(self):
         self.ensure_one()
-        palette = self.env.ref("ohb_brand.palette_neutral")
-        self.company_id.ohb_brand_apply_palette(palette)
+        self.company_id.ohb_brand_reset()
         return {"type": "ir.actions.client", "tag": "reload"}

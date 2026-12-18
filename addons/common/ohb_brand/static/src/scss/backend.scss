@@ -1,9 +1,9 @@
 .o_main_navbar {
-    --NavBar-entry-color: #{$ohb-on-primary};
-    --NavBar-entry-color--hover: #{$ohb-on-primary};
-    --NavBar-entry-backgroundColor--hover: #{$ohb-primary-hover};
-    --NavBar-entry-color--active: #{$ohb-on-primary};
-    --NavBar-entry-backgroundColor--active: #{$ohb-primary-active};
+    --NavBar-entry-color: #{$ohb-navbar-text};
+    --NavBar-entry-color--hover: #{$ohb-navbar-text};
+    --NavBar-entry-backgroundColor--hover: #{$ohb-navbar-hover};
+    --NavBar-entry-color--active: #{$ohb-navbar-text};
+    --NavBar-entry-backgroundColor--active: #{$ohb-navbar-active};
 }
 
 .o_ohb_navbar_logo img {

@@ -1,0 +1,278 @@
+# Russian translation of Oh BOSs: Brand.
+# This file contains the translation of the following modules:
+# 	* ohb_brand
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-18 00:00+0000\n"
+"PO-Revision-Date: 2026-12-18 00:00+0000\n"
+"Last-Translator: \n"
+"Language-Team: Russian\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=3; plural=n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
+"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
+
+#. module: ohb_brand
+#: model:ir.model,name:ohb_brand.model_ohb_brand_palette
+msgid "Brand palette"
+msgstr "Цветовая схема"
+
+#. module: ohb_brand
+#: model:ohb.brand.palette,name:ohb_brand.palette_neutral
+msgid "Neutral"
+msgstr "Нейтральная"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__name
+msgid "Name"
+msgstr "Название"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__sequence
+msgid "Sequence"
+msgstr "Порядок"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__display_name
+msgid "Display Name"
+msgstr "Отображаемое название"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__id
+msgid "ID"
+msgstr "ID"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__create_uid
+msgid "Created by"
+msgstr "Создал"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__create_date
+msgid "Created on"
+msgstr "Дата создания"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__write_uid
+msgid "Last Updated by"
+msgstr "Последним изменил"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__write_date
+msgid "Last Updated on"
+msgstr "Дата изменения"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__primary_color
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_primary
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_primary
+msgid "Primary colour"
+msgstr "Основной цвет"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__secondary_color
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_secondary
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_secondary
+msgid "Secondary colour"
+msgstr "Дополнительный цвет"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__background_color
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_background
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_background
+msgid "Background colour"
+msgstr "Цвет фона"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_ohb_brand_palette__text_color
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_text
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_text
+msgid "Text colour"
+msgstr "Цвет текста"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_name
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_name
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Shop name"
+msgstr "Название магазина"
+
+#. module: ohb_brand
+#: model:ir.model.fields,help:ohb_brand.field_res_company__ohb_brand_name
+#: model:ir.model.fields,help:ohb_brand.field_res_config_settings__ohb_brand_name
+msgid ""
+"Shown in the browser tab, dialogs, the login page and the installed app. "
+"Empty: Oh BOSs."
+msgstr ""
+"Показывается во вкладке браузера, в окнах, на странице входа и в "
+"установленном приложении. Если не заполнено, показывается Oh BOSs."
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_icon
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_icon
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "App icon"
+msgstr "Значок приложения"
+
+#. module: ohb_brand
+#: model:ir.model.fields,help:ohb_brand.field_res_company__ohb_brand_icon
+#: model:ir.model.fields,help:ohb_brand.field_res_config_settings__ohb_brand_icon
+msgid "Square image used as the browser tab icon and the installed app icon."
+msgstr ""
+"Квадратная картинка для вкладки браузера и для значка установленного "
+"приложения."
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_navbar_logo
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_navbar_logo
+msgid "Show logo in the top bar"
+msgstr "Показывать логотип в верхней панели"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_customized
+msgid "Brand customised"
+msgstr "Цвета выбраны владельцем"
+
+#. module: ohb_brand
+#: model:ir.model.fields,help:ohb_brand.field_res_company__ohb_brand_customized
+msgid ""
+"Set when the owner changes the colours; a niche starting palette then no "
+"longer applies."
+msgstr ""
+"Отмечается, когда владелец меняет цвета. После этого стартовые цвета ниши "
+"больше не применяются."
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_company__ohb_brand_starting_palette_id
+msgid "Starting palette"
+msgstr "Стартовая цветовая схема"
+
+#. module: ohb_brand
+#: model:ir.model.fields,help:ohb_brand.field_res_company__ohb_brand_starting_palette_id
+msgid "The palette a niche pack applied before the owner changed the colours."
+msgstr ""
+"Цветовая схема, которую установил пакет ниши, пока владелец не менял "
+"цвета."
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_logo
+msgid "Company Logo"
+msgstr "Логотип"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_palette_id
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Preset"
+msgstr "Готовая схема"
+
+#. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_contrast_warnings
+msgid "Contrast warnings"
+msgstr "Предупреждения о читаемости"
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Brand"
+msgstr "Оформление"
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Shop identity"
+msgstr "Облик магазина"
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid ""
+"Shown in the browser tab, dialogs, the login page and the installed app."
+msgstr ""
+"Показывается во вкладке браузера, в окнах, на странице входа и в "
+"установленном приложении."
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Logo"
+msgstr "Логотип"
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Shown on the login page and, if enabled, in the top bar."
+msgstr "Показывается на странице входа и, если включено, в верхней панели."
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid ""
+"Square image for the browser tab and the installed app. Empty: the default "
+"mark."
+msgstr ""
+"Квадратная картинка для вкладки браузера и установленного приложения. Если "
+"не задана, показывается стандартный значок."
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Colours"
+msgstr "Цвета"
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Fill the four colours from a preset, then save."
+msgstr "Выберите готовую схему: четыре цвета заполнятся сами. Затем сохраните."
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid "Reset to default"
+msgstr "Вернуть стандартные цвета"
+
+#. module: ohb_brand
+#: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
+msgid ""
+"Text and link shades are derived from these and adjusted to stay readable."
+msgstr ""
+"Оттенки текста и ссылок подбираются по этим цветам и при необходимости "
+"поправляются, чтобы всё оставалось читаемым."
+
+#. module: ohb_brand
+#. odoo-python
+#: code:addons/ohb_brand/models/res_company.py:0
+#, python-format
+msgid ""
+"The text colour has only %(ratio)s:1 contrast with the background, so text "
+"uses %(value)s instead."
+msgstr ""
+"Цвет текста слабо выделяется на фоне (контраст всего %(ratio)s:1), поэтому "
+"текст показывается цветом %(value)s."
+
+#. module: ohb_brand
+#. odoo-python
+#: code:addons/ohb_brand/models/res_company.py:0
+#, python-format
+msgid ""
+"The primary colour has only %(ratio)s:1 contrast with cards, so links and "
+"text in the primary colour use %(value)s instead."
+msgstr ""
+"Основной цвет слабо выделяется на карточках (контраст всего %(ratio)s:1), "
+"поэтому ссылки и надписи основного цвета показываются цветом %(value)s."
+
+#. module: ohb_brand
+#. odoo-python
+#: code:addons/ohb_brand/models/res_company.py:0
+#, python-format
+msgid ""
+"The secondary colour has only %(ratio)s:1 contrast with the text, so "
+"secondary surfaces use %(value)s instead."
+msgstr ""
+"Текст слабо выделяется на дополнительном цвете (контраст всего "
+"%(ratio)s:1), поэтому для дополнительных фонов используется цвет "
+"%(value)s."
+
+#. module: ohb_brand
+#. odoo-python
+#: code:addons/ohb_brand/models/brand_palette.py:0
+#, python-format
+msgid "A colour must be written as #rrggbb, got %(value)s."
+msgstr ""
+"Цвет нужно указать в виде #rrggbb, например #3d5a80. Указано: %(value)s."
