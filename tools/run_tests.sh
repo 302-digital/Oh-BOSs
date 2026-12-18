@@ -86,6 +86,10 @@ run_odoo() {
 
 run_odoo oca -i "$oca_modules"
 
+# shellcheck source=/dev/null
+. "$root/tools/country_pack_tests.sh"
+run_country_pack_tests
+
 run_odoo own -i "$own_list" --test-enable --test-tags "$own_tags"
 for module in "${own_modules[@]}"; do
     if ! grep -qE " odoo\.addons\.${module}\.tests\.[A-Za-z0-9_.]+: Starting " "$log_dir/own.log"; then
