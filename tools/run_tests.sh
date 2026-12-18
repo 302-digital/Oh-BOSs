@@ -79,7 +79,7 @@ run_odoo() {
     echo "== $step: odoo $*"
     PASSWORD="$db_password" docker run --rm --name "${prefix}-${step}" --network "$network" \
         -e HOST="$db_container" -e PORT=5432 -e USER=odoo -e PASSWORD \
-        "$image" odoo -d "$db_name" "$@" --stop-after-init --no-http >"$log" 2>&1 || rc=$?
+        "$image" odoo -d "${odoo_db:-$db_name}" "$@" --stop-after-init --no-http >"$log" 2>&1 || rc=$?
     if [ "$rc" -ne 0 ]; then
         echo "FAIL $step: odoo exited with $rc" >&2
         tail -n 40 "$log" >&2
@@ -101,6 +101,13 @@ for module in "${own_modules[@]}"; do
     fi
 done
 grep -E 'odoo\.tests\.result: ' "$log_dir/own.log" || true
+
+odoo_db=ohb_auto run_odoo auto -i ohb_common,ohb_sales_screen
+auto_state="$(docker exec "$db_container" psql -U odoo -d ohb_auto -qtAc "select m.state || ' ' || coalesce(p.value, 'unset') from ir_module_module m left join ir_config_parameter p on p.key = 'auth_signup.invitation_scope' where m.name = 'ohb_signup_policy'" 2>/dev/null || true)"
+if [ "$auto_state" != "installed b2b" ]; then
+    echo "FAIL auto: ohb_signup_policy was not auto-installed with sign-up closed (got: ${auto_state:-none})" >&2
+    failed=1
+fi
 
 migrate_container() {
     local name="$1"

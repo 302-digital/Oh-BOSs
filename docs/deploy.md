@@ -141,11 +141,30 @@ database is empty, so `migrate` installs `ODOO_MODULES`. Log in at the ingress
 host with the `admin` user and the password from `admin_user_password`. A
 stand never starts with `admin`/`admin`.
 
-Public sign-up: no Oh BOSs module installs `auth_signup` (it comes with
-modules such as `portal` or `website`). If it gets installed, its
-`auth_signup.invitation_scope` default `b2b` (invitation only) keeps sign-up
-closed. Nothing in the build changes that setting. This is a guard in the
-documentation only: CI never installs `auth_signup`, so it does not prove it.
+Public sign-up is closed by default. `auth_signup` (pulled in by `portal`,
+`website` and, through the sales modules, by Oh BOSs itself) ships with
+`auth_signup.invitation_scope = b2c`, which lets anyone create a portal user.
+The common-layer module `ohb_signup_policy` depends on `auth_signup`, is
+`auto_install`, and sets the parameter to `b2b` (invitation only) once, in
+`noupdate` data that Odoo runs only when the module is installed. An upgrade
+never touches it again, so an owner who turns sign-up on (Settings, Customer
+Account, Free sign up) keeps that choice. CI proves it: `tools/run_tests.sh`
+installs `ohb_common,ohb_sales_screen` on a fresh database, checks that
+`ohb_signup_policy` was installed automatically with `b2b`, and its
+`assert-*` steps fail if sign-up is open.
+
+Auto-install happens only when a module is installed that brings in
+`auth_signup`. A database that already has `auth_signup` installed and gets
+this image does not install `ohb_signup_policy` on `-u`, and `migrate`
+installs only what `ODOO_MODULES` lists. Add `ohb_signup_policy` to
+`ODOO_MODULES` on such stands: the next start installs it and closes sign-up
+once (an owner choice of `b2c` made earlier is overwritten at that moment). A
+stand that already set `b2b` by hand needs nothing, but listing the module is
+harmless. The default `ODOO_MODULES=ohb_common` does not install
+`auth_signup`, so it needs no change.
+
+Known issue: `/web/reset_password` answers "No account found for this login"
+for an unknown login, so anyone can learn whether a login exists. No fix yet.
 
 Upgrade: the Secret `ohb-odoo` must contain the key `admin_user_password`
 before you move a stand to an image that has this contract. The reference is a
