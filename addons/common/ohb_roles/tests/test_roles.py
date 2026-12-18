@@ -670,3 +670,49 @@ class TestSalesScreenGate(TransactionCase):
         self.assertNotIn(self.menu.id, visible)
         with self.assertRaises(AccessError):
             self.env["ohb.sales.screen"].with_user(self.manager).get_figures("today")
+
+
+@tagged("post_install", "-at_install")
+class TestCountryPackGate(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        if "ohb.country.pack" not in cls.env:
+            return
+        cls.manager = cls._user("ohb_pack_manager", "ohb_roles.group_ohb_manager")
+        cls.owner = cls._user("ohb_pack_owner", "ohb_roles.group_ohb_owner")
+
+    @classmethod
+    def _user(cls, login, group_xmlid):
+        return cls.env["res.users"].create(
+            {
+                "name": login,
+                "login": login,
+                "email": f"{login}@example.com",
+                "group_ids": [(6, 0, [cls.env.ref(group_xmlid).id])],
+            }
+        )
+
+    def setUp(self):
+        super().setUp()
+        if "ohb.country.pack" not in self.env:
+            self.skipTest("ohb_country not installed")
+
+    def test_manager_cannot_use_country_packs(self):
+        company = self.env.company
+        before = (company.country_id, company.currency_id, company.chart_template)
+        pack = self.env["ohb.country.pack"].with_user(self.manager)
+        with self.assertRaises(AccessError):
+            pack.available()
+        with self.assertRaises(AccessError):
+            pack.applied()
+        with self.assertRaises(AccessError):
+            pack.apply("az")
+        company.invalidate_recordset()
+        self.assertEqual(before, (company.country_id, company.currency_id, company.chart_template))
+
+    def test_owner_can_list_and_read_country_packs(self):
+        pack = self.env["ohb.country.pack"].with_user(self.owner)
+        self.assertIsInstance(pack.available(), list)
+        applied = pack.applied()
+        self.assertTrue(applied is False or isinstance(applied, str))

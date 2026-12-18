@@ -63,6 +63,9 @@ A module in the common layer that adds features follows these steps:
    construction: Owner implies that group, Manager does not. The optional module `ohb_sales_screen`
    is one such case: its menu and `get_figures` are Owner-only, pinned by `TestSalesScreenGate`, which runs
    only when that module is installed.
+8. Applying a country pack (`env["ohb.country.pack"]`, module `ohb_country`) is Owner-only by construction:
+   it checks `env.is_system()`, which Owner satisfies through `base.group_system`. Pinned by
+   `TestCountryPackGate`, which runs only when that module is installed.
 
 ## Action table
 
@@ -169,16 +172,20 @@ To check programmatically: `user.has_group("ohb_roles.group_ohb_manager")` retur
 Manager and Owner (Owner implies Manager); `user.has_group("ohb_roles.group_ohb_owner")` returns
 True only for Owner.
 
-## Public sign-up is not closed by roles
+## Roles and public sign-up
 
-Installing Sales pulls in `portal` and `auth_signup`, and `auth_signup` leaves public sign-up open
-(`auth_signup.invitation_scope = b2c`). The roles do not change that. A self-registered user is created
-by copying the portal template user (`base.template_portal_user_id`, see
-`auth_signup/models/res_users.py`, `_signup_create_user` and `_create_user_from_template`), so it holds
-only `base.group_portal`: neither Manager nor Owner, not even `base.group_user`. Portal ACL and record rules
-limit it to its own sale orders and give it no write access on products. Closing sign-up itself is handled
-outside this module. The tests `TestSelfRegisteredUserHasNoRole` create a user from the template through
-`_create_user_from_template` (no mail, no HTTP) and check group membership and access.
+Installing Sales pulls in `portal` and `auth_signup`. Public sign-up is closed by the common-layer module
+`ohb_signup_policy`, which is auto-installed with `auth_signup` and sets `auth_signup.invitation_scope` to
+`b2b` on a fresh install (see `docs/deploy.md`). An Owner can reopen it in Settings. The roles neither depend
+on that setting nor change it.
+
+Whichever way it is set, a self-registered or invited user is created by copying the portal template user
+(`base.template_portal_user_id`, `auth_signup/models/res_users.py`, `_create_user_from_template`), so it
+holds only `base.group_portal`: neither Manager nor Owner, not even `base.group_user`. Portal ACL and record
+rules limit it to its own sale orders and give it no write access on products. The scope is checked only in
+`_signup_create_user`, not in `_create_user_from_template`. The tests `TestSelfRegisteredUserHasNoRole` call
+`_create_user_from_template` (no mail, no HTTP, no dependence on the scope) and check group membership and
+access.
 
 ## Defaults that are easy to change
 
