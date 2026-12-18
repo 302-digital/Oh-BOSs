@@ -1,0 +1,224 @@
+.o_ohb_sales_screen {
+    .o_content {
+        background-color: var(--bs-tertiary-bg);
+    }
+}
+
+.o_ohb_ss_body {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 12px;
+    color: var(--bs-body-color);
+    overflow-x: hidden;
+}
+
+.o_ohb_ss_content {
+    transition: opacity 0.15s;
+}
+
+.o_ohb_ss_busy {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.o_ohb_ss_head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-bottom: 8px;
+    font-size: 0.875rem;
+
+    > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}
+
+.o_ohb_ss_card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+    background-color: var(--bs-body-bg);
+    color: inherit;
+    text-align: start;
+
+    h3 {
+        margin: 0 0 4px;
+        font-size: 1rem;
+        font-weight: 600;
+    }
+}
+
+button.o_ohb_ss_card {
+    min-height: 44px;
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+        border-color: var(--bs-primary);
+    }
+}
+
+.o_ohb_ss_tiles,
+.o_ohb_ss_kpis {
+    display: grid;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.o_ohb_ss_tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.o_ohb_ss_kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.o_ohb_ss_tile {
+    padding: 8px;
+    gap: 2px;
+}
+
+.o_ohb_ss_tile_active {
+    border-color: var(--bs-primary);
+    box-shadow: inset 0 0 0 1px var(--bs-primary);
+
+    .o_ohb_ss_label {
+        color: var(--bs-primary);
+        font-weight: 600;
+    }
+}
+
+.o_ohb_ss_label,
+.o_ohb_ss_sub {
+    font-size: 0.8125rem;
+    color: var(--bs-secondary-color);
+    overflow-wrap: anywhere;
+}
+
+.o_ohb_ss_amount {
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.o_ohb_ss_value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.o_ohb_ss_grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+}
+
+.o_ohb_ss_row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 8px;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 0;
+    border: 0;
+    border-bottom: 1px solid var(--bs-border-color);
+    background: none;
+    color: inherit;
+    text-align: start;
+
+    &:last-child {
+        border-bottom: 0;
+    }
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+        color: var(--bs-primary);
+    }
+
+    &:disabled {
+        cursor: default;
+        opacity: 1;
+    }
+}
+
+.o_ohb_ss_name {
+    flex: 1 1 10rem;
+    min-width: 0;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+}
+
+.o_ohb_ss_num {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 8px;
+    max-width: 100%;
+    margin-inline-start: auto;
+    white-space: nowrap;
+}
+
+.o_ohb_ss_bar {
+    flex: 1 0 100%;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background-color: var(--bs-secondary-bg);
+
+    > span {
+        display: block;
+        height: 100%;
+        background-color: var(--bs-primary);
+    }
+}
+
+.o_ohb_ss_level_out .o_ohb_ss_num {
+    color: var(--bs-danger);
+}
+
+.o_ohb_ss_level_low .o_ohb_ss_num {
+    color: var(--bs-warning-text-emphasis);
+}
+
+.o_ohb_ss_stock_summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-bottom: 4px;
+}
+
+.o_ohb_ss_empty {
+    margin: 4px 0;
+}
+
+.o_ohb_ss_placeholder {
+    min-height: 72px;
+    background-color: var(--bs-secondary-bg);
+}
+
+@media (min-width: 768px) {
+    .o_ohb_ss_body {
+        padding: 16px;
+    }
+
+    .o_ohb_ss_amount {
+        font-size: 1.375rem;
+    }
+
+    .o_ohb_ss_grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
