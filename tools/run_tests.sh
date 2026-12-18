@@ -27,7 +27,7 @@ admin_password_a="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
 admin_password_b="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
 
 cleanup() {
-    docker rm -f -v "${prefix}-oca" "${prefix}-own" "$db_container" >/dev/null 2>&1 || true
+    docker rm -f -v "${prefix}-oca" "${prefix}-own" "${prefix}-auto" "${prefix}-auto-shell" "$db_container" >/dev/null 2>&1 || true
     docker ps -aq --filter "name=${prefix}-migrate-" --filter "name=${prefix}-assert-" \
         | xargs -r docker rm -f -v >/dev/null 2>&1 || true
     docker volume rm "$filestore" >/dev/null 2>&1 || true
@@ -106,6 +106,19 @@ odoo_db=ohb_auto run_odoo auto -i ohb_common,ohb_sales_screen
 auto_state="$(docker exec "$db_container" psql -U odoo -d ohb_auto -qtAc "select m.state || ' ' || coalesce(p.value, 'unset') from ir_module_module m left join ir_config_parameter p on p.key = 'auth_signup.invitation_scope' where m.name = 'ohb_signup_policy'" 2>/dev/null || true)"
 if [ "$auto_state" != "installed b2b" ]; then
     echo "FAIL auto: ohb_signup_policy was not auto-installed with sign-up closed (got: ${auto_state:-none})" >&2
+    failed=1
+fi
+auto_rc=0
+PASSWORD="$db_password" docker run --rm -i --name "${prefix}-auto-shell" --network "$network" \
+    -e HOST="$db_container" -e PORT=5432 -e USER=odoo -e PASSWORD \
+    "$image" odoo shell -d ohb_auto --no-http >"$log_dir/auto-shell.log" 2>&1 <<'PY' || auto_rc=$?
+scope = env["res.users"]._get_signup_invitation_scope()
+assert scope == "b2b", "public sign-up is enabled"
+print("ohb-auto: ok")
+PY
+if [ "$auto_rc" -ne 0 ] || ! grep -q '^ohb-auto: ok' "$log_dir/auto-shell.log"; then
+    echo "FAIL auto: sign-up scope check failed" >&2
+    tail -n 20 "$log_dir/auto-shell.log" >&2
     failed=1
 fi
 

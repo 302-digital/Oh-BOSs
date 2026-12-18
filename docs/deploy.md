@@ -163,6 +163,25 @@ stand that already set `b2b` by hand needs nothing, but listing the module is
 harmless. The default `ODOO_MODULES=ohb_common` does not install
 `auth_signup`, so it needs no change.
 
+Later installs: installing from the UI any app that depends on `mail` pulls in
+`auth_signup`, and the policy auto-installs with it, provided the database's
+module list knows the module (`migrate`'s `-u` refreshes the list on every
+image revision).
+
+`--reinit` of `ohb_signup_policy` or `auth_signup` reloads data in init mode
+and resets the parameter to `b2b`, overriding an owner's `b2c`.
+
+Known gap (storefront): once `website` is installed, it overrides
+`_get_signup_invitation_scope` to return `current_website.auth_signup_uninvited
+or super()`. That website field has only `b2b`/`b2c` and defaults to `b2b`, so
+the parameter is no longer read. `website_sale`'s `post_init_hook` sets every
+website to `b2c`, and `website_forum` data sets the parameter to `b2c`. With
+`website_sale` this module therefore does not close sign-up, and the
+parameter-only CI check would still pass. The storefront work must add an
+`auto_install` bridge (depends on `ohb_signup_policy` and `website_sale`) that
+sets every existing and new website to `b2b`, and extend the CI sign-up check
+to every website's `auth_signup_uninvited`.
+
 Known issue: `/web/reset_password` answers "No account found for this login"
 for an unknown login, so anyone can learn whether a login exists. No fix yet.
 
