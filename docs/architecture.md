@@ -96,9 +96,10 @@ violation if:
 /opt/ohb/oca/web/          OCA/web modules (web_responsive)
 /opt/ohb/oca/mail/         OCA/mail modules (mail_gateway, mail_gateway_telegram)
 /opt/ohb/oca/knowledge/    OCA/knowledge modules (document_knowledge, document_page)
+/opt/ohb/oca/l10n_az/      Azerbaijan chart of accounts (l10n_aze, not an OCA module)
 /opt/ohb/THIRD_PARTY.json  machine-readable source pointers (repo, commit, license)
 /etc/odoo/odoo.conf        Odoo configuration with the addons_path
 ```
 
-The `addons_path` in `odoo.conf` lists the six project directories above.
+The `addons_path` in `odoo.conf` lists the seven project directories above.
 Odoo appends its own core addons path automatically at startup.
