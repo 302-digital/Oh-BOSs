@@ -15,8 +15,9 @@ Module: `ohb_brand` (common layer). Depends on `web` and `web_responsive` only.
 - Adds a "Brand" app to Settings: name, logo, "show logo in the top bar", icon, preset, four colours,
   contrast warnings and "Reset to default".
 
-The brand lives on the single `res.company` of the shop. The web client, web manifest, login page and icon
-route read the main company (`base.main_company`, or the first company if that record is missing).
+Multi-company rule: the brand belongs to the main company (`base.main_company`, or the first company if that
+record is missing); everything reads it from there and Settings always edits it, whichever company the user
+has switched to.
 
 Fields on `res.company`:
 
@@ -24,9 +25,9 @@ Fields on `res.company`:
 |---|---|
 | `ohb_brand_name` | Shop name; empty means "Oh BOSs" |
 | `logo` | Standard Odoo company logo |
-| `ohb_brand_icon` | Square app icon (image, up to 1024 px); empty means the neutral mark |
+| `ohb_brand_icon` | Square app icon, PNG, JPEG or GIF (up to 1024 px); empty means the neutral mark. SVG and WebP are rejected with a `ValidationError`, because Odoo's image tools do not resize them |
 | `ohb_brand_navbar_logo` | Show the logo in the top bar |
-| `ohb_brand_primary`, `ohb_brand_secondary`, `ohb_brand_background`, `ohb_brand_text` | Seed colours, `#rrggbb`, stored lower case |
+| `ohb_brand_primary`, `ohb_brand_secondary`, `ohb_brand_background`, `ohb_brand_text` | Seed colours, `#rrggbb`, trimmed and stored lower case on create and write |
 | `ohb_brand_customized` | Set as soon as the colours are changed by anyone other than a niche starting palette |
 | `ohb_brand_starting_palette_id` | The palette a niche pack applied, kept for reference |
 
@@ -123,9 +124,11 @@ flag is set and later starting palettes are ignored.
 | Live preview without saving | `env["res.company"].ohb_brand_preview({"primary": "#...", ...})` |
 
 `ohb_brand_preview(seeds)` takes any subset of the four seeds, ignores missing or invalid values (the
-default seed is used instead) and returns `{"tokens": {token: "#rrggbb"}, "warnings": [str, ...]}`. The
-warnings are the same translated sentences Settings shows. Nothing is written. To preview in the browser,
-set the returned tokens as `--ohb-*` properties on a preview container.
+default seed is used instead) and returns
+`{"tokens": {token: "#rrggbb"}, "css": [str, ...], "warnings": [str, ...]}`. `css` holds ready declarations
+such as `--ohb-primary: #3d5a80;` and `--ohb-primary-rgb: 61, 90, 128;` for all 12 tokens; put them in the
+`style` of a preview container and everything inside that uses `var(--ohb-*)` follows. The warnings are the
+same translated sentences Settings shows. Nothing is written.
 
 ## Contrast rules
 
@@ -190,11 +193,24 @@ Azerbaijani Latin 66/66, Georgian U+10D0 to U+10FA 43/43, Kazakh Cyrillic 18/18.
   "Powered by Odoo" link, card colours) are discarded by that replacement. The page then shows the website
   header and footer; the tokens still load through `web.assets_frontend`, and the footer promotion is empty
   because `web.brand_promotion_message` is blanked.
-- Multi-company: the web client, manifest, login page and icon read the main company only.
+- Favicon with `website` installed: `website.layout` sets `x_icon` to
+  `website.image_url(website, 'favicon')` (`website/views/website_templates.xml`), and `website.favicon`
+  defaults to Odoo's `web/static/img/favicon.ico` (`website/models/website.py`). Since the login page also
+  goes through `website.layout` (previous point), the login page and every storefront page show the Odoo
+  favicon; only back-office pages use `/ohb_brand/icon/32`.
+- What the storefront module (which may depend on `website`) has to do to finish both points: inherit
+  `website.layout` and set `x_icon` to `'/ohb_brand/icon/32'` (attribute `t-value` of
+  `//t[@t-set='x_icon']`), or keep `website.favicon` in sync with `ohb_brand_icon`; and restyle the login
+  page inside `website.layout` (for example `website.login_layout`'s `oe_website_login_container`) using the
+  `--ohb-*` properties, the shop name and the logo, and drop the Odoo links there.
+- Scoped app shortcuts (`/scoped_app` and `/web/manifest.scoped_app_manifest` in
+  `web/controllers/webmanifest.py`) still use Odoo's iOS icon and the `#714B67` theme and background
+  colours, because both are hard-coded inside the route methods; changing them means re-implementing those
+  routes. Their fallback icon does use our mark, through `_icon_path()`. The main web manifest is branded.
 
 ## Defaults that are easy to change
 
 | Decision | Default | How to change |
 |---|---|---|
-| What "Reset to default" returns to | The neutral shipped palette (`ohb_brand.palette_neutral`); the brand stays marked as customised | Change `res.company._ohb_brand_reset_palette()` in `models/res_company.py` to `return self.ohb_brand_starting_palette_id or self.env.ref("ohb_brand.palette_neutral")` to return to the niche starting palette. Settings and `ohb_brand_reset()` both go through this method. |
-| Navbar style | Primary colour with `on-primary` text | Set `$ohb-navbar-light: true !default;` in `static/src/scss/palette.scss` for a white navbar (card background, ink text, secondary hover, active-bg active). Both styles keep 4.5:1 text contrast. |
+| What "Reset to default" returns to | The neutral shipped palette (`ohb_brand.palette_neutral`); the brand stays marked as customised | Change `res.company._ohb_brand_reset_palette()` in `models/res_company.py` to `return self.ohb_brand_starting_palette_id or self.env.ref("ohb_brand.palette_neutral")` to return to the niche starting palette. Settings and `ohb_brand_reset()` both go through this method. Then update `TestBrandPalette.test_reset_returns_to_neutral_and_stays_customized` in `tests/test_palette.py`, which asserts the neutral result after a niche starting palette (expect the niche palette instead). |
+| Navbar style | Primary colour with `on-primary` text | Set `$ohb-navbar-light: true !default;` in `static/src/scss/palette.scss` for a white navbar (card background, ink text, secondary hover, active-bg active). Both styles keep 4.5:1 text contrast. `TestBrandAssets.test_compiled_white_navbar_option` compiles this option. |

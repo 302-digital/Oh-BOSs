@@ -2,7 +2,7 @@
 <odoo>
     <template id="layout" inherit_id="web.layout" name="Brand: page title and icon">
         <xpath expr="//title" position="attributes">
-            <attribute name="t-esc">title or (res_company and res_company._ohb_brand_name()) or 'Oh BOSs'</attribute>
+            <attribute name="t-esc">title or (res_company and res_company.browse()._ohb_brand_name()) or 'Oh BOSs'</attribute>
         </xpath>
         <xpath expr="//link[@rel='shortcut icon']" position="attributes">
             <attribute name="t-att-href">x_icon or '/ohb_brand/icon/32'</attribute>
@@ -24,11 +24,11 @@
             <attribute name="t-value">'bg-100 o_ohb_login'</attribute>
         </xpath>
         <xpath expr="//img[contains(@t-attf-src, 'company_logo')]" position="attributes">
-            <attribute name="t-att-alt">res_company._ohb_brand_name()</attribute>
+            <attribute name="t-att-alt">res_company.browse()._ohb_brand_name()</attribute>
             <attribute name="alt"/>
         </xpath>
         <xpath expr="//img[contains(@t-attf-src, 'company_logo')]" position="after">
-            <div class="o_ohb_login_name h5 mt-3 mb-0" t-out="res_company._ohb_brand_name()"/>
+            <div class="o_ohb_login_name h5 mt-3 mb-0" t-out="res_company.browse()._ohb_brand_name()"/>
         </xpath>
         <xpath expr="//a[contains(@href, 'odoo.com')]" position="replace"/>
         <xpath expr="//a[@href='/web/database/manager']" position="attributes">

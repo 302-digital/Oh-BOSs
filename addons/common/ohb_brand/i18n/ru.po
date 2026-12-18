@@ -165,6 +165,11 @@ msgid "Company Logo"
 msgstr "Логотип"
 
 #. module: ohb_brand
+#: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_company_id
+msgid "Brand company"
+msgstr "Компания с оформлением"
+
+#. module: ohb_brand
 #: model:ir.model.fields,field_description:ohb_brand.field_res_config_settings__ohb_brand_palette_id
 #: model_terms:ir.ui.view,arch_db:ohb_brand.res_config_settings_view_form
 msgid "Preset"
@@ -268,6 +273,14 @@ msgstr ""
 "Текст слабо выделяется на дополнительном цвете (контраст всего "
 "%(ratio)s:1), поэтому для дополнительных фонов используется цвет "
 "%(value)s."
+
+#. module: ohb_brand
+#. odoo-python
+#: code:addons/ohb_brand/models/res_company.py:0
+msgid "The app icon must be a PNG, JPEG or GIF image, not SVG or WebP."
+msgstr ""
+"Значок приложения должен быть картинкой PNG, JPEG или GIF. SVG и WebP не "
+"подходят."
 
 #. module: ohb_brand
 #. odoo-python

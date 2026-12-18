@@ -1,6 +1,10 @@
+import base64
+import binascii
 import hashlib
 
 from odoo import api, fields, models
+from odoo.exceptions import ValidationError
+from odoo.tools.mimetypes import guess_mimetype
 
 from . import brand_tokens
 from .brand_palette import check_hex
@@ -15,6 +19,16 @@ COMPANY_SEED_FIELDS = {
 }
 
 SCSS_URL = "/_custom/ohb_brand/brand-{digest}.scss"
+
+ICON_MIMETYPES = ("image/png", "image/jpeg", "image/gif")
+
+
+def normalize_seed_values(vals):
+    vals = dict(vals)
+    for field_name in COMPANY_SEED_FIELDS.values():
+        if isinstance(vals.get(field_name), str):
+            vals[field_name] = vals[field_name].strip().lower()
+    return vals
 
 
 class ResCompany(models.Model):
@@ -62,6 +76,24 @@ class ResCompany(models.Model):
                 if company[field_name]:
                     check_hex(self.env, company[field_name])
 
+    @api.constrains("ohb_brand_icon")
+    def _check_ohb_brand_icon(self):
+        for company in self.with_context(bin_size=False):
+            if not company.ohb_brand_icon:
+                continue
+            try:
+                raw = base64.b64decode(company.ohb_brand_icon)
+            except (binascii.Error, ValueError):
+                raw = b""
+            if guess_mimetype(raw, "") not in ICON_MIMETYPES:
+                raise ValidationError(
+                    self.env._("The app icon must be a PNG, JPEG or GIF image, not SVG or WebP.")
+                )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        return super().create([normalize_seed_values(vals) for vals in vals_list])
+
     @api.model
     def _ohb_brand_main_company(self):
         company = self.env.ref("base.main_company", raise_if_not_found=False)
@@ -84,7 +116,9 @@ class ResCompany(models.Model):
 
     def _ohb_brand_navbar_logo_url(self):
         company = (self[:1] or self._ohb_brand_main_company()).sudo()
-        if not (company.ohb_brand_navbar_logo and company.logo_web):
+        if not company.ohb_brand_navbar_logo:
+            return False
+        if not company.with_context(bin_size=True).logo_web:
             return False
         unique = int(company.write_date.timestamp()) if company.write_date else 0
         return f"/web/binary/company_logo?company={company.id}&unique={unique}"
@@ -128,8 +162,10 @@ class ResCompany(models.Model):
             and isinstance(value, str)
             and brand_tokens.is_hex(value.strip())
         }
+        tokens = brand_tokens.derive(clean)
         return {
-            "tokens": brand_tokens.derive(clean),
+            "tokens": tokens,
+            "css": brand_tokens.css_variables(tokens),
             "warnings": self._ohb_brand_contrast_warnings(clean),
         }
 
@@ -160,10 +196,8 @@ class ResCompany(models.Model):
         return True
 
     def write(self, vals):
+        vals = normalize_seed_values(vals)
         seed_fields = set(COMPANY_SEED_FIELDS.values()) & set(vals)
-        for field_name in seed_fields:
-            if isinstance(vals[field_name], str):
-                vals[field_name] = vals[field_name].strip().lower()
         changed = self.browse()
         if seed_fields:
             changed = self.filtered(

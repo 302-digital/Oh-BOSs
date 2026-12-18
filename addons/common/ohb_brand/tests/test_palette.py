@@ -84,6 +84,36 @@ class TestBrandPalette(TransactionCase):
         self.assertEqual(action, {"type": "ir.actions.client", "tag": "reload"})
         self.assertSeeds(self.neutral)
 
+    def test_settings_edit_main_company_from_another_company(self):
+        second = self.env["res.company"].create({"name": "Second shop company"})
+        Settings = self.env["res.config.settings"].with_company(second)
+        self.assertEqual(Settings.env.company, second)
+        settings = Settings.create({"ohb_brand_primary": "#123456", "ohb_brand_name": "Main"})
+        self.assertEqual(settings.company_id, second)
+        self.assertEqual(settings.ohb_brand_company_id, self.company)
+        self.assertEqual(self.company.ohb_brand_primary, "#123456")
+        self.assertEqual(self.company.ohb_brand_name, "Main")
+        self.assertEqual(second.ohb_brand_primary, brand_tokens.DEFAULT_SEEDS["primary"])
+        self.assertFalse(second.ohb_brand_name)
+        second.write({"ohb_brand_text": "#000000"})
+        settings.action_ohb_brand_reset()
+        self.assertSeeds(self.neutral)
+        self.assertEqual(second.ohb_brand_text, "#000000")
+        fresh = Settings.create({})
+        self.assertEqual(fresh.ohb_brand_primary, self.neutral.primary_color)
+
+    def test_create_normalises_colours(self):
+        company = self.env["res.company"].create(
+            {"name": "Upper case colours", "ohb_brand_primary": " #AABBCC "}
+        )
+        self.assertEqual(company.ohb_brand_primary, "#aabbcc")
+
+    def test_write_does_not_change_caller_values(self):
+        vals = {"ohb_brand_primary": "#AABBCC"}
+        self.company.write(vals)
+        self.assertEqual(vals, {"ohb_brand_primary": "#AABBCC"})
+        self.assertEqual(self.company.ohb_brand_primary, "#aabbcc")
+
     def test_settings_preset_fills_colours(self):
         settings = self.env["res.config.settings"].new({"company_id": self.company.id})
         settings.ohb_brand_palette_id = self.other
@@ -99,6 +129,9 @@ class TestBrandPalette(TransactionCase):
         self.assertEqual(set(result["tokens"]), set(brand_tokens.TOKENS))
         self.assertEqual(result["tokens"]["primary"], "#123456")
         self.assertEqual(result["tokens"]["page"], "#ffffff")
+        self.assertEqual(result["css"], brand_tokens.css_variables(result["tokens"]))
+        self.assertIn("--ohb-primary: #123456;", result["css"])
+        self.assertIn("--ohb-primary-rgb: 18, 52, 86;", result["css"])
         self.assertEqual(brand_tokens.audit(result["tokens"]), [])
         self.assertTrue(result["warnings"])
         self.assertEqual(self.company._ohb_brand_seeds(), before)

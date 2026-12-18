@@ -7,8 +7,10 @@ from lxml import etree
 from odoo.addons.ohb_brand.controllers import main as brand_controllers
 from odoo.addons.ohb_brand.controllers.webmanifest import OhbWebManifest
 from odoo.addons.ohb_brand.models.ir_http import IrHttp as OhbIrHttp
+from odoo.exceptions import ValidationError
 from odoo.http import _request_stack
 from odoo.tests import TransactionCase, tagged
+from odoo.tools import mute_logger
 from odoo.tools.misc import file_open
 from PIL import Image
 
@@ -29,6 +31,13 @@ def png(size, color=(200, 30, 90)):
     buffer = io.BytesIO()
     Image.new("RGB", size, color).save(buffer, format="PNG")
     return buffer.getvalue()
+
+
+SVG = (
+    b'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8">'
+    b'<rect width="8" height="8"/></svg>'
+)
+WEBP = base64.b64decode("UklGRh4AAABXRUJQVlA4TBEAAAAvB8ABAAdQjyJXq/+BiOh/AAA=")
 
 
 def default_mark(size):
@@ -72,6 +81,9 @@ class TestBrandWeb(TransactionCase):
         self.assertEqual(manifest["name"], "Oh BOSs")
 
     def test_icon_sizes(self):
+        self.assertEqual(brand_controllers.nearest_icon_size("abc"), 192)
+        self.assertEqual(brand_controllers.nearest_icon_size(None), 192)
+        self.assertEqual(brand_controllers.nearest_icon_size("512"), 512)
         self.assertEqual(brand_controllers.nearest_icon_size(16), 32)
         self.assertEqual(brand_controllers.nearest_icon_size(192), 192)
         self.assertEqual(brand_controllers.nearest_icon_size(4096), 512)
@@ -98,6 +110,54 @@ class TestBrandWeb(TransactionCase):
         with mocked_request(self.env):
             response = endpoint(controller, size=180)
         self.assertEqual(response["data"], default_mark(180))
+
+    def test_icon_controller_bad_size_falls_back(self):
+        controller = brand_controllers.OhbBrand()
+        endpoint = brand_controllers.OhbBrand.icon.original_endpoint
+        with mocked_request(self.env):
+            response = endpoint(controller, size="abc")
+            large = endpoint(controller, size="9999")
+        self.assertEqual(response["data"], default_mark(192))
+        self.assertEqual(response["headers"]["Content-Type"], "image/png")
+        self.assertEqual(large["data"], default_mark(512))
+
+    def _store_icon_bypassing_checks(self, raw):
+        self.env["ir.attachment"].create(
+            {
+                "name": "ohb_brand_icon",
+                "res_model": "res.company",
+                "res_field": "ohb_brand_icon",
+                "res_id": self.company.id,
+                "datas": base64.b64encode(raw),
+            }
+        )
+        self.company.invalidate_recordset(["ohb_brand_icon"])
+        self.assertTrue(self.company.ohb_brand_icon)
+
+    @mute_logger("odoo.addons.ohb_brand.controllers.main")
+    def test_stored_svg_icon_serves_default_mark(self):
+        self._store_icon_bypassing_checks(SVG)
+        self.assertEqual(brand_controllers.brand_icon(self.env, 192), default_mark(192))
+
+    @mute_logger("odoo.addons.ohb_brand.controllers.main")
+    def test_stored_webp_icon_serves_default_mark(self):
+        self._store_icon_bypassing_checks(WEBP)
+        self.assertEqual(brand_controllers.brand_icon(self.env, 512), default_mark(512))
+
+    def test_svg_icon_rejected(self):
+        with self.assertRaises(ValidationError):
+            self.company.write({"ohb_brand_icon": base64.b64encode(SVG)})
+
+    def test_webp_icon_rejected(self):
+        with self.assertRaises(ValidationError):
+            self.company.write({"ohb_brand_icon": base64.b64encode(WEBP)})
+
+    def test_name_is_read_from_main_company(self):
+        second = self.env["res.company"].create({"name": "Second", "ohb_brand_name": "Other"})
+        self.assertEqual(second.ohb_brand_name, "Other")
+        current = self.env["res.company"].with_company(second).env.company
+        self.assertEqual(current, second)
+        self.assertEqual(current.browse()._ohb_brand_name(), "Test Shop")
 
     def test_session_info(self):
         with self._patched_super("session_info", {"uid": 1}):
@@ -136,7 +196,7 @@ class TestBrandWeb(TransactionCase):
         self.assertFalse(arch.xpath("//a[contains(@href, 'odoo.com')]"))
         self.assertTrue(arch.xpath("//div[contains(@class, 'o_ohb_login_name')]"))
         logo = arch.xpath("//img[contains(@t-attf-src, 'company_logo')]")[0]
-        self.assertIn("_ohb_brand_name", logo.get("t-att-alt"))
+        self.assertEqual(logo.get("t-att-alt"), "res_company.browse()._ohb_brand_name()")
         self.assertIsNone(logo.get("alt"))
         text = etree.tostring(arch, encoding="unicode")
         self.assertNotIn("odoo.com", text)
@@ -154,7 +214,9 @@ class TestBrandWeb(TransactionCase):
 
     def test_layout_title_and_icon(self):
         arch = self._apply("web.layout", "ohb_brand.layout")
-        self.assertIn("_ohb_brand_name", arch.xpath("//title")[0].get("t-esc"))
+        self.assertIn(
+            "res_company.browse()._ohb_brand_name()", arch.xpath("//title")[0].get("t-esc")
+        )
         self.assertIn(
             "/ohb_brand/icon/32", arch.xpath("//link[@rel='shortcut icon']")[0].get("t-att-href")
         )
