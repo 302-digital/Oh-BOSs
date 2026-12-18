@@ -65,8 +65,8 @@ A module in the common layer that adds features follows these steps:
 ## Action table
 
 "Enforced by": `ACL` = already enforced through the role's standard Odoo groups; `action layer` = stock Odoo
-permits it in the UI, so the shared action catalog (OHB-25/OHB-15) must check the role itself.
-Rows marked (*) follow the proposal in OHB-A-2 and await the owner's confirmation.
+permits it in the UI, so the assistant's shared action catalog must check the role itself.
+Rows marked (*) are a proposal that awaits a pending product decision.
 
 | Action | Changes data | Owner | Manager | Enforced by |
 |---|---|---|---|---|
@@ -84,9 +84,10 @@ Rows marked (*) follow the proposal in OHB-A-2 and await the owner's confirmatio
 | `product_set_published` | yes | yes | no (*) | action layer |
 | `order_mark_paid` | yes | yes | no (*) | action layer |
 | connect/disconnect an assistant | yes | yes | no | ACL (owner-only: `base.group_system`) |
-| settings, users and roles, branding | yes | yes | no | ACL |
+| settings, users and roles | yes | yes | no | ACL |
+| shop identity: company name, logo, address, tax id, bank accounts | yes | yes | no | ACL on `res.company` and `res.partner.bank`, plus the Python guard on `res.partner` (see below) |
 | finance configuration (journals, taxes, chart of accounts) | yes | yes | no | ACL |
-| finance documents (invoices of orders) | yes | yes | only invoices raised from orders | ACL |
+| finance documents | yes | yes | read invoices; generate a draft invoice from a sale order; no create, edit, post or delete of invoices | ACL, see below |
 
 ## Why a Manager can confirm a sale order
 
@@ -99,14 +100,44 @@ write access on the order; it performs no extra `has_group` check as of Odoo 19.
 Manager's `implied_ids` in `ohb_roles_security.xml`. The test `test_manager_can_confirm_sale_order`
 will catch regressions on the next CI run after an upstream upgrade.
 
+## Manager and finance documents
+
+`sale.order._create_invoices` creates the invoice in sudo (`_create_account_invoices` in
+`sale/models/sale_order.py`: "a salesperson must be able to generate an invoice from a sale order without
+billing access rights. However, he should not be able to create an invoice from scratch"). The Manager's
+`sales_team.group_sale_salesman` has read-only ACL on `account.move` and `account.move.line`
+(`sale/security/ir.model.access.csv`), so a Manager can read invoices and generate a draft one from an order,
+but cannot create, edit, post or delete invoices directly. `test_manager_invoice_access_is_read_only` pins
+the ACL half. The generation itself is not exercised by a test because the test database is not guaranteed to
+have a chart of accounts.
+
+## Shop identity is protected by one Python guard
+
+`res.company.name`, `logo`, `vat`, `email`, `phone`, `website`, `company_registry` and `bank_ids` are related
+fields of the company's partner, and the address fields have inverses that write to it. Writing them on the
+partner bypasses the ACL on `res.company`, and `sales_team.group_sale_salesman` can write `res.partner`.
+Stock Odoo guards only partners that have users.
+
+The module therefore has one Python file, `models/res_partner.py`. It extends `res.partner.write`: unless the
+environment is superuser or the user holds `base.group_erp_manager` (Owner does through `base.group_system`),
+it raises `AccessError` when a record is the partner of a `res.company` and the values touch an identity field.
+The set is computed from the model: every `res.company` field related to `partner_id.<field>`, the company
+address fields, the image size variants of `image_1920`, plus `active`, `parent_id`, `is_company` and
+`company_id`. Other fields of the company partner (notes, ordinary sales and messaging) and all other partners
+stay writable. Bank accounts of the company partner and deleting the partner are already denied by ACL for
+Manager (`res.partner.bank` is read-only and `res.partner` has no unlink for him). A side effect: editing a
+child contact of the company partner so that its address syncs upward to the company partner is denied too.
+
 ## Owner has `base.group_system`
 
 `base.group_system` is Odoo's superuser group for the UI layer. It gives access to the Settings and
 Apps menus, and implies `base.group_erp_manager` (write on `res.users`, `res.groups`, `res.company`).
 An Owner can therefore manage users, assign roles to other users, and change company settings.
 Any Odoo mechanism that checks `is_admin()` or `has_group("base.group_system")` applies to Owner.
-Technical menus (Database Structure, Automation, etc.) are hidden by `base.group_no_one` and are
-not affected.
+Technical menus (Database Structure, Automation, etc.) are gated by `base.group_no_one`, which Owner
+does not hold by default, so they are hidden until the Owner turns on developer mode. After that an Owner
+sees the Technical menu, including server actions that run Python code. This follows from implying
+`base.group_system`.
 
 ## Assigning a role to a user
 
@@ -135,5 +166,5 @@ Two owner decisions are pending. The current behaviour is the default. Each is o
 
 | Decision | Default | Change |
 |---|---|---|
-| Owner implies `base.group_system` | yes: required for Settings, users and company; consequence: technical menus and full admin | Remove the line `(4, ref('base.group_system')),` from `group_ohb_owner`; delete `test_owner_implies_system_group`. Without it Owner cannot manage users or company, so also revisit `TestOwnerAccess`. |
+| Owner implies `base.group_system` | yes: required for Settings, users and company; consequence: technical menus (in developer mode) and full admin | Remove the line `(4, ref('base.group_system')),` from `group_ohb_owner`. Tests to change: delete `TestOwnerDecisionDefaults.test_owner_implies_system_group`; in `TestOwnerAccess` delete or rework `test_settings_menu_visible_to_owner`, `test_owner_can_open_settings`, `test_owner_can_create_user_and_assign_manager`, `test_owner_can_write_company` and `test_owner_can_write_company_partner_identity`; `test_admin_is_owner` is unaffected. Side effect: Owner also loses the Brand settings page of `ohb_brand`, because its settings need `base.group_system`. |
 | Owner implies `account.group_account_user` | no: invoices and journal/tax setup only | Add the line `(4, ref('account.group_account_user')),` to `group_ohb_owner`; replace `test_owner_does_not_imply_accountant_group` with an `assertIn`. Gives the full accounting views. |

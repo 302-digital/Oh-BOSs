@@ -41,3 +41,9 @@ msgstr "Руководитель"
 #: model:res.groups,name:ohb_roles.group_ohb_owner
 msgid "Owner"
 msgstr "Владелец"
+
+#. module: ohb_roles
+#. odoo-python
+#: code:addons/ohb_roles/models/res_partner.py:0
+msgid "Only an administrator can change the shop's own contact details."
+msgstr "Только администратор может изменять собственные контактные данные магазина."

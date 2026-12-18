@@ -15,6 +15,14 @@ def _all_implied(group):
     return group.env["res.groups"].browse(seen)
 
 
+TINY_IMAGE = "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+
+
+def _fixture(env, model, vals):
+    record = env[model].sudo().search([], limit=1)
+    return record or env[model].sudo().create(vals)
+
+
 def _storable_product(env, name):
     return (
         env["product.product"].sudo().create({"name": name, "type": "consu", "is_storable": True})
@@ -219,50 +227,27 @@ class TestManagerAccess(TransactionCase):
             company.with_user(self.manager).write({"ohb_brand_primary": "#ff0000"})
 
     def test_manager_cannot_write_account_journal(self):
-        journal = self.env["account.journal"].sudo().search([], limit=1)
-        if not journal:
-            try:
-                journal = (
-                    self.env["account.journal"]
-                    .sudo()
-                    .create({"name": "OHB Test Journal", "type": "general", "code": "OHBJ"})
-                )
-            except Exception as err:
-                self.skipTest(f"Cannot create account.journal for test: {err}")
+        journal = _fixture(
+            self.env,
+            "account.journal",
+            {"name": "OHB Test Journal", "type": "general", "code": "OHBJ"},
+        )
         with self.assertRaises(AccessError):
             journal.with_user(self.manager).write({"name": "Hacked Journal"})
 
     def test_manager_cannot_write_account_tax(self):
-        tax = self.env["account.tax"].sudo().search([], limit=1)
-        if not tax:
-            try:
-                tax = (
-                    self.env["account.tax"]
-                    .sudo()
-                    .create({"name": "OHB Test Tax", "amount": 0, "type_tax_use": "sale"})
-                )
-            except Exception as err:
-                self.skipTest(f"Cannot create account.tax for test: {err}")
+        tax = _fixture(
+            self.env, "account.tax", {"name": "OHB Test Tax", "amount": 0, "type_tax_use": "sale"}
+        )
         with self.assertRaises(AccessError):
             tax.with_user(self.manager).write({"name": "Hacked Tax"})
 
     def test_manager_cannot_write_account_account(self):
-        account = self.env["account.account"].sudo().search([], limit=1)
-        if not account:
-            try:
-                account = (
-                    self.env["account.account"]
-                    .sudo()
-                    .create(
-                        {
-                            "name": "OHB Test Account",
-                            "code": "999OHB",
-                            "account_type": "asset_current",
-                        }
-                    )
-                )
-            except Exception as err:
-                self.skipTest(f"Cannot create account.account for test: {err}")
+        account = _fixture(
+            self.env,
+            "account.account",
+            {"name": "OHB Test Account", "code": "999OHB", "account_type": "asset_current"},
+        )
         with self.assertRaises(AccessError):
             account.with_user(self.manager).write({"name": "Hacked Account"})
 
@@ -271,10 +256,54 @@ class TestManagerAccess(TransactionCase):
         roots = self.env["ir.ui.menu"].with_user(self.manager).get_user_roots()
         self.assertNotIn(menu, roots, "Settings app must not be in the Manager app list")
 
-    def test_settings_menu_visible_to_owner(self):
-        menu = self.env.ref("base.menu_administration")
-        roots = self.env["ir.ui.menu"].with_user(self.owner).get_user_roots()
-        self.assertIn(menu, roots, "Settings app must be in the Owner app list")
+    def test_manager_cannot_write_company_partner_identity(self):
+        company = self.env.company
+        partner = company.partner_id
+        name, vat, street = company.name, partner.vat, partner.street
+        logo = partner.sudo().image_1920
+        for vals in (
+            {"name": "Hacked Shop"},
+            {"image_1920": TINY_IMAGE},
+            {"vat": "HACKED123"},
+            {"street": "Hacked Street 1"},
+            {"active": False},
+        ):
+            with self.assertRaises(AccessError, msg=str(vals)):
+                partner.with_user(self.manager).write(vals)
+        company.invalidate_recordset()
+        partner.invalidate_recordset()
+        self.assertEqual(company.name, name)
+        self.assertEqual(company.sudo().logo, logo)
+        self.assertEqual(partner.vat, vat)
+        self.assertEqual(partner.street, street)
+        self.assertTrue(partner.active)
+
+    def test_manager_can_write_unprotected_company_partner_field(self):
+        partner = self.env.company.partner_id
+        partner.with_user(self.manager).write({"comment": "OHB note"})
+        self.assertEqual(partner.comment, "OHB note")
+
+    def test_manager_can_write_ordinary_customer(self):
+        customer = self.env["res.partner"].sudo().create({"name": "OHB Ordinary Customer"})
+        customer.with_user(self.manager).write(
+            {"name": "OHB Ordinary Renamed", "street": "Main 1", "active": True}
+        )
+        self.assertEqual(customer.name, "OHB Ordinary Renamed")
+
+    def test_manager_cannot_manage_company_bank_accounts(self):
+        bank = self.env["res.partner.bank"].with_user(self.manager)
+        for operation in ("create", "write", "unlink"):
+            self.assertFalse(bank.has_access(operation), operation)
+
+    def test_manager_cannot_unlink_company_partner(self):
+        partner = self.env.company.partner_id
+        self.assertFalse(partner.with_user(self.manager).has_access("unlink"))
+
+    def test_manager_invoice_access_is_read_only(self):
+        move = self.env["account.move"].with_user(self.manager)
+        self.assertTrue(move.has_access("read"))
+        for operation in ("create", "write", "unlink"):
+            self.assertFalse(move.has_access(operation), operation)
 
     def test_manager_can_confirm_sale_order(self):
         partner = self.env["res.partner"].sudo().create({"name": "OHB Test Customer"})
@@ -379,32 +408,20 @@ class TestOwnerAccess(TransactionCase):
         company.sudo().write({"name": original_name})
 
     def test_owner_can_write_account_journal(self):
-        journal = self.env["account.journal"].sudo().search([], limit=1)
-        if not journal:
-            try:
-                journal = (
-                    self.env["account.journal"]
-                    .sudo()
-                    .create({"name": "OHB Owner Journal", "type": "general", "code": "OHBO"})
-                )
-            except Exception as err:
-                self.skipTest(f"Cannot create account.journal for test: {err}")
+        journal = _fixture(
+            self.env,
+            "account.journal",
+            {"name": "OHB Test Journal", "type": "general", "code": "OHBJ"},
+        )
         original = journal.name
         journal.with_user(self.owner).write({"name": "OHB Owner Changed Journal"})
         self.assertEqual(journal.name, "OHB Owner Changed Journal")
         journal.sudo().write({"name": original})
 
     def test_owner_can_write_account_tax(self):
-        tax = self.env["account.tax"].sudo().search([], limit=1)
-        if not tax:
-            try:
-                tax = (
-                    self.env["account.tax"]
-                    .sudo()
-                    .create({"name": "OHB Owner Tax", "amount": 0, "type_tax_use": "sale"})
-                )
-            except Exception as err:
-                self.skipTest(f"Cannot create account.tax for test: {err}")
+        tax = _fixture(
+            self.env, "account.tax", {"name": "OHB Test Tax", "amount": 0, "type_tax_use": "sale"}
+        )
         original = tax.name
         tax.with_user(self.owner).write({"name": "OHB Owner Changed Tax"})
         self.assertEqual(tax.name, "OHB Owner Changed Tax")
@@ -464,6 +481,24 @@ class TestOwnerAccess(TransactionCase):
         )
         lead.with_user(self.owner).write({"name": "OHB Owner Lead Updated"})
         self.assertEqual(lead.name, "OHB Owner Lead Updated")
+
+    def test_settings_menu_visible_to_owner(self):
+        menu = self.env.ref("base.menu_administration")
+        roots = self.env["ir.ui.menu"].with_user(self.owner).get_user_roots()
+        self.assertIn(menu, roots, "Settings app must be in the Owner app list")
+
+    def test_owner_can_write_company_partner_identity(self):
+        partner = self.env.company.partner_id
+        original = partner.name
+        partner.with_user(self.owner).write({"name": "OHB Owner Shop Name"})
+        self.assertEqual(self.env.company.name, "OHB Owner Shop Name")
+        partner.sudo().write({"name": original})
+
+    def test_company_identity_fields_are_derived_from_company_model(self):
+        fields_set = self.env["res.partner"]._ohb_company_identity_fields()
+        for fname in ("name", "image_1920", "vat", "street", "email", "active", "parent_id"):
+            self.assertIn(fname, fields_set)
+        self.assertNotIn("comment", fields_set)
 
     def test_owner_can_open_settings(self):
         can_create = self.env["res.config.settings"].with_user(self.owner).has_access("create")
