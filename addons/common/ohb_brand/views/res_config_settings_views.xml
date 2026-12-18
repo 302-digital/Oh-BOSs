@@ -7,6 +7,7 @@
         <field name="arch" type="xml">
             <xpath expr="//form" position="inside">
                 <app data-string="Brand" string="Brand" name="ohb_brand" logo="/ohb_brand/static/description/icon.png">
+                    <field name="ohb_brand_company_id" invisible="1" readonly="1"/>
                     <block title="Shop identity" name="ohb_brand_identity">
                         <setting id="ohb_brand_name" string="Shop name" help="Shown in the browser tab, dialogs, the login page and the installed app.">
                             <field name="ohb_brand_name" placeholder="Oh BOSs"/>

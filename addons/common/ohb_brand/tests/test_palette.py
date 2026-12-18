@@ -1,6 +1,24 @@
+import base64
+from contextlib import contextmanager
+from unittest.mock import patch
+
 from odoo.addons.ohb_brand.models import brand_tokens
 from odoo.exceptions import ValidationError
 from odoo.tests import TransactionCase, tagged
+
+BRAND_COMPANY_FIELDS = {
+    "logo",
+    "ohb_brand_name",
+    "ohb_brand_icon",
+    "ohb_brand_navbar_logo",
+    "ohb_brand_primary",
+    "ohb_brand_secondary",
+    "ohb_brand_background",
+    "ohb_brand_text",
+}
+PIXEL_PNG = base64.b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC"
+)
 
 
 @tagged("post_install", "-at_install")
@@ -102,6 +120,83 @@ class TestBrandPalette(TransactionCase):
         fresh = Settings.create({})
         self.assertEqual(fresh.ohb_brand_primary, self.neutral.primary_color)
 
+    @contextmanager
+    def _company_writes(self):
+        calls = []
+        ResCompany = type(self.env["res.company"])
+        original = ResCompany.write
+
+        def spy(records, vals):
+            calls.append((records, set(vals)))
+            return original(records, vals)
+
+        with patch.object(ResCompany, "write", spy):
+            yield calls
+
+    def _client_values(self):
+        company = self.company
+        return {
+            "ohb_brand_company_id": company.id,
+            "ohb_brand_name": company.ohb_brand_name,
+            "ohb_brand_logo": company.logo.decode() if company.logo else False,
+            "ohb_brand_icon": company.ohb_brand_icon.decode() if company.ohb_brand_icon else False,
+            "ohb_brand_navbar_logo": company.ohb_brand_navbar_logo,
+            "ohb_brand_primary": company.ohb_brand_primary,
+            "ohb_brand_secondary": company.ohb_brand_secondary,
+            "ohb_brand_background": company.ohb_brand_background,
+            "ohb_brand_text": company.ohb_brand_text,
+        }
+
+    def _brand_writes(self, calls):
+        return [
+            fields_written & BRAND_COMPANY_FIELDS
+            for records, fields_written in calls
+            if self.company in records and fields_written & BRAND_COMPANY_FIELDS
+        ]
+
+    def test_saving_unchanged_settings_does_not_write_brand(self):
+        self.company.write(
+            {
+                "ohb_brand_name": "Unchanged",
+                "logo": base64.b64encode(PIXEL_PNG),
+                "ohb_brand_icon": base64.b64encode(PIXEL_PNG),
+            }
+        )
+        values = self._client_values()
+        with self._company_writes() as calls:
+            settings = self.env["res.config.settings"].create(values)
+            settings.execute()
+        self.assertEqual(self._brand_writes(calls), [])
+        self.assertEqual(settings.ohb_brand_company_id, self.company)
+
+    def test_saving_settings_without_company_id_does_not_write_brand(self):
+        values = self._client_values()
+        del values["ohb_brand_company_id"]
+        with self._company_writes() as calls:
+            self.env["res.config.settings"].create(values)
+        self.assertEqual(self._brand_writes(calls), [])
+
+    def test_saving_changed_colour_writes_only_that_colour(self):
+        values = dict(self._client_values(), ohb_brand_primary="#123456")
+        with self._company_writes() as calls:
+            settings = self.env["res.config.settings"].create(values)
+            settings.execute()
+        self.assertEqual(self._brand_writes(calls), [{"ohb_brand_primary"}])
+        self.assertEqual(self.company.ohb_brand_primary, "#123456")
+        self.assertTrue(self.company.ohb_brand_customized)
+
+    def test_foreign_company_id_still_edits_main_company(self):
+        second = self.env["res.company"].create({"name": "Foreign company"})
+        values = dict(
+            self._client_values(), ohb_brand_company_id=second.id, ohb_brand_primary="#654321"
+        )
+        settings = self.env["res.config.settings"].create(values)
+        self.assertEqual(settings.ohb_brand_company_id, self.company)
+        self.assertEqual(self.company.ohb_brand_primary, "#654321")
+        self.assertEqual(second.ohb_brand_primary, brand_tokens.DEFAULT_SEEDS["primary"])
+        settings.write({"ohb_brand_company_id": second.id})
+        self.assertEqual(settings.ohb_brand_company_id, self.company)
+
     def test_create_normalises_colours(self):
         company = self.env["res.company"].create(
             {"name": "Upper case colours", "ohb_brand_primary": " #AABBCC "}
@@ -115,7 +210,9 @@ class TestBrandPalette(TransactionCase):
         self.assertEqual(self.company.ohb_brand_primary, "#aabbcc")
 
     def test_settings_preset_fills_colours(self):
-        settings = self.env["res.config.settings"].new({"company_id": self.company.id})
+        settings = self.env["res.config.settings"].new(
+            {"company_id": self.company.id, "ohb_brand_company_id": self.company.id}
+        )
         settings.ohb_brand_palette_id = self.other
         settings._onchange_ohb_brand_palette_id()
         self.assertEqual(settings.ohb_brand_primary, self.other.primary_color)
@@ -142,7 +239,9 @@ class TestBrandPalette(TransactionCase):
         self.assertEqual(result["warnings"], [])
 
     def test_contrast_warnings_in_settings(self):
-        settings = self.env["res.config.settings"].new({"company_id": self.company.id})
+        settings = self.env["res.config.settings"].new(
+            {"company_id": self.company.id, "ohb_brand_company_id": self.company.id}
+        )
         settings.ohb_brand_background = "#ffffff"
         settings.ohb_brand_text = "#eeeeee"
         self.assertTrue(settings.ohb_brand_contrast_warnings)

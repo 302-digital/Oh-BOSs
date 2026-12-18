@@ -5,7 +5,9 @@ class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
 
     ohb_brand_company_id = fields.Many2one(
-        "res.company", string="Brand company", compute="_compute_ohb_brand_company_id"
+        "res.company",
+        string="Brand company",
+        default=lambda self: self.env["res.company"]._ohb_brand_main_company().id,
     )
     ohb_brand_name = fields.Char(related="ohb_brand_company_id.ohb_brand_name", readonly=False)
     ohb_brand_logo = fields.Binary(related="ohb_brand_company_id.logo", readonly=False)
@@ -28,10 +30,16 @@ class ResConfigSettings(models.TransientModel):
         string="Contrast warnings", compute="_compute_ohb_brand_contrast_warnings"
     )
 
-    def _compute_ohb_brand_company_id(self):
-        company = self.env["res.company"]._ohb_brand_main_company()
-        for settings in self:
-            settings.ohb_brand_company_id = company.id
+    @api.model_create_multi
+    def create(self, vals_list):
+        company_id = self.env["res.company"]._ohb_brand_main_company().id
+        return super().create([dict(vals, ohb_brand_company_id=company_id) for vals in vals_list])
+
+    def write(self, vals):
+        if "ohb_brand_company_id" in vals:
+            company_id = self.env["res.company"]._ohb_brand_main_company().id
+            vals = dict(vals, ohb_brand_company_id=company_id)
+        return super().write(vals)
 
     @api.depends(
         "ohb_brand_primary", "ohb_brand_secondary", "ohb_brand_background", "ohb_brand_text"

@@ -19,6 +19,11 @@ Multi-company rule: the brand belongs to the main company (`base.main_company`, 
 record is missing); everything reads it from there and Settings always edits it, whichever company the user
 has switched to.
 
+Settings binds the brand fields through `res.config.settings.ohb_brand_company_id`, a stored many2one that
+the server always sets to the main company on create and write (a submitted id is ignored). Because that
+field is part of every save, the standard optimisation in `res.config.settings.create` drops brand values
+that did not change, so saving any Settings page writes only the brand fields the user actually changed.
+
 Fields on `res.company`:
 
 | Field | Meaning |
