@@ -21,7 +21,9 @@ An overlay must provide:
   Namespace object or `CreateNamespace` in ArgoCD);
 - Secret `ohb-db`, type `kubernetes.io/basic-auth`, keys `username` and
   `password`: the PostgreSQL role Odoo connects as;
-- Secret `ohb-odoo`, key `admin_passwd`: the Odoo master password;
+- Secret `ohb-odoo`, keys `admin_passwd` (the Odoo master password) and
+  `admin_user_password` (the initial password of the `admin` user, at least 12
+  characters, a single line);
 - the image tag, through the `images` field (`ghcr.io/302-digital/oh-boss`,
   full commit sha, never `latest`);
 - ingress host, TLS issuer annotation and `ingressClassName`;
@@ -51,7 +53,8 @@ kubectl -n <namespace> create secret generic ohb-db \
   --type=kubernetes.io/basic-auth \
   --from-literal=username=ohb --from-literal=password="$(openssl rand -hex 24)"
 kubectl -n <namespace> create secret generic ohb-odoo \
-  --from-literal=admin_passwd="$(openssl rand -hex 24)"
+  --from-literal=admin_passwd="$(openssl rand -hex 24)" \
+  --from-literal=admin_user_password="$(openssl rand -hex 24)"
 ```
 
 Secrets can equally come from an operator (for example Vault Secrets Operator)
@@ -71,9 +74,21 @@ whose resources are part of the overlay; the pod waits in
      (missing) and those that are. If any is missing or the marker
      `/var/lib/odoo/.ohb-revision` differs from the image's `OHB_REVISION`, one
      call runs `odoo [-i <missing>] [-u <installed>]`;
-   - otherwise nothing.
-   The marker is written only after a run without `ERROR` or `CRITICAL` lines.
-   A failed run fails the pod and is retried by Kubernetes.
+   - otherwise no module work.
+   In every case, including the last one, `odoo shell` (no HTTP server) sets the password of the
+   `admin` user (`base.user_admin`) from the environment variable
+   `ADMIN_USER_PASSWORD`, which comes from `ohb-odoo` key `admin_user_password`
+   through `secretKeyRef`. The Python snippet arrives on stdin and reads the
+   value from `os.environ`; the value is never on a command line, in a log or
+   in a file. The password is written only if `admin` still has the default
+   password `admin`, so a password changed later in the UI is never
+   overwritten, and the step is idempotent. `migrate` fails before touching the
+   database if the variable is empty, unset, shorter than 12 characters or
+   multiline, on every start.
+   The marker is written only after a run without `ERROR` or `CRITICAL` lines
+   and a successful password step. If the password step fails after the
+   install succeeded, the marker is missing, so the next start runs `-u` and
+   the password step again and sets the password.
 3. The `odoo` container runs `odoo -c /run/odoo/odoo.conf`, bypassing the image
    entrypoint so that no credentials appear on the command line.
 
@@ -123,9 +138,24 @@ the namespace last. Data is lost.
 
 First install: provide the secrets, apply the overlay (either path). The
 database is empty, so `migrate` installs `ODOO_MODULES`. Log in at the ingress
-host with the `admin` user; set its password immediately.
+host with the `admin` user and the password from `admin_user_password`. A
+stand never starts with `admin`/`admin`.
 
-Upgrade: change the image tag in the overlay to the new full commit sha and
+Public sign-up: no Oh BOSs module installs `auth_signup` (it comes with
+modules such as `portal` or `website`). If it gets installed, its
+`auth_signup.invitation_scope` default `b2b` (invitation only) keeps sign-up
+closed. Nothing in the build changes that setting. This is a guard in the
+documentation only: CI never installs `auth_signup`, so it does not prove it.
+
+Upgrade: the Secret `ohb-odoo` must contain the key `admin_user_password`
+before you move a stand to an image that has this contract. The reference is a
+required `secretKeyRef`, so an existing stand whose `ohb-odoo` lacks the key
+stops in `CreateContainerConfigError`. Add the key to the Secret source (the
+Secret itself, or the Vault entry or other store that feeds it) first. On a
+stand that still has the default password this sets it on the first start; on
+a stand whose password was already changed it is left alone.
+
+Change the image tag in the overlay to the new full commit sha and
 apply (ArgoCD syncs on commit). The pod is recreated, `migrate` runs `-u` and
 records the new revision.
 
