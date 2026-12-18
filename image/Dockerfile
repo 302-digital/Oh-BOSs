@@ -45,6 +45,7 @@ RUN pip3 install --require-hashes --no-deps --no-build-isolation --target /opt/o
 COPY --from=fetch /out/oca/web /opt/ohb/oca/web
 COPY --from=fetch /out/oca/mail /opt/ohb/oca/mail
 COPY --from=fetch /out/oca/knowledge /opt/ohb/oca/knowledge
+COPY --from=fetch /out/oca/l10n_az /opt/ohb/oca/l10n_az
 COPY --from=fetch /out/oca/THIRD_PARTY.json /opt/ohb/THIRD_PARTY.json
 COPY --from=fetch /out/addons /opt/ohb/addons
 COPY --from=fetch /out/odoo.conf /etc/odoo/odoo.conf

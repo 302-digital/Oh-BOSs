@@ -15,7 +15,8 @@ the LGPL-3 incorporates by reference.
 
 No OCA code is committed to this repository. Each module is fetched at build
 time from its upstream GitHub repository at a specific pinned commit by
-`tools/fetch_addons.py` using `image/vendor.toml`.
+`tools/fetch_addons.py` using `image/vendor.toml`. The Azerbaijan chart of
+accounts `l10n_aze` is not an OCA module but is vendored the same way.
 
 The table below is derived from `image/vendor.toml` and the `license` field in
 each module's `__manifest__.py` at the pinned commit.
@@ -25,6 +26,7 @@ each module's `__manifest__.py` at the pinned commit.
 | Module | Upstream repo | Pinned commit | License |
 |---|---|---|---|
 | web_responsive | OCA/web | c7374a8c17a7764808a776cce2fe30976de5de3e | LGPL-3 |
+| l10n_aze | 302-digital/odoo-l10n-az | 8693fda4ef33fa2c8d12314881d9af9c18f97ef24f2039a7f98466e59225503b (SHA-256) | LGPL-3 |
 
 ### AGPL-3 modules
 

@@ -51,7 +51,8 @@ so it is unambiguous to container runtimes and Kubernetes `runAsNonRoot`.
 ### OCA commits
 
 1. Find the new commit on the upstream `19.0` branch of the relevant repo.
-2. Update the `commit` field in `image/vendor.toml`.
+2. Update the `commit` field in `image/vendor.toml`. A 40-hex id is fetched as
+   SHA-1, a 64-hex id as SHA-256; the repository's object format must match.
 3. Check the module's `external_dependencies.python` in its manifest; if the
    required Python packages or their versions changed, update
    `image/requirements.txt` accordingly.
