@@ -1,7 +1,9 @@
+import json
 from unittest.mock import patch
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
+from odoo.service.model import call_kw
 from odoo.tests import TransactionCase, new_test_user, tagged
 
 VALID = {
@@ -141,3 +143,77 @@ class TestCountryPack(TransactionCase):
             packs.apply("az")
         with self.assertRaises(AccessError):
             packs.applied()
+
+    def test_generic_access_checks(self):
+        admin_packs = self.packs.with_user(self.env.ref("base.user_admin"))
+        user = new_test_user(self.env, login="ohb_country_acl_user", groups="base.group_user")
+        user_packs = self.packs.with_user(user)
+        self.assertTrue(admin_packs.has_access("read"))
+        admin_packs.check_access("read")
+        self.assertFalse(admin_packs.has_access("write"))
+        self.assertFalse(user_packs.has_access("read"))
+        with self.assertRaises(AccessError):
+            user_packs.check_access("read")
+
+    def test_company_argument_forms(self):
+        company = self.env["res.company"].create({"name": "OHB company forms"})
+        for value in (company.id, [company.id], (company.id,), company):
+            with self.subTest(value=value):
+                self.assertIs(self.packs.applied(value), False)
+                self.assertIs(self.packs.applied(company=value), False)
+        self.assertEqual(self.packs.applied(None), self.packs.applied(self.env.company))
+        self.assertEqual(self.packs.applied(False), self.packs.applied(self.env.company))
+
+    def test_company_argument_rejected(self):
+        invalid = (
+            "1",
+            True,
+            1.5,
+            [1, 2],
+            [],
+            {"id": 1},
+            self.env["res.partner"].browse(self.env.user.partner_id.id),
+            self.env["res.company"],
+        )
+        for value in invalid:
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(UserError, "Expected"):
+                    self.packs.applied(value)
+                with self.assertRaisesRegex(UserError, "Expected"):
+                    self.packs.apply("az", value)
+        last_id = self.env["res.company"].search([], order="id desc", limit=1).id
+        with self.assertRaisesRegex(UserError, "does not exist"):
+            self.packs.applied(last_id + 1000)
+
+    def test_company_outside_allowed_companies(self):
+        other = self.env["res.company"].create({"name": "OHB other company"})
+        admin = self.env.ref("base.user_admin")
+        self.assertNotIn(other, admin.company_ids)
+        admin_packs = self.packs.with_user(admin)
+        with self.assertRaisesRegex(AccessError, "allowed companies"):
+            admin_packs.applied(other.id)
+        with self.assertRaisesRegex(AccessError, "allowed companies"):
+            admin_packs.apply("az", other.id)
+        self.assertFalse(other.chart_template)
+
+    def test_country_code_must_be_text(self):
+        for value in (None, 12, ["az"]):
+            with self.subTest(value=value), self.assertRaisesRegex(UserError, "country code"):
+                self.packs.apply(value)
+
+    def test_rpc_dispatch(self):
+        admin = self.env.ref("base.user_admin")
+        admin_packs = self.packs.with_user(admin)
+        available = call_kw(admin_packs, "available", [], {})
+        self.assertEqual(json.loads(json.dumps(available)), available)
+        self.assertIn("ohb_country_az", [pack["module"] for pack in available])
+        applied = call_kw(admin_packs, "applied", [admin.company_id.id], {})
+        self.assertEqual(json.loads(json.dumps(applied)), applied)
+        self.assertIn(type(applied), (str, bool))
+        with self.assertRaises(AccessError):
+            call_kw(admin_packs, "_ensure_system_user", [], {})
+        user = new_test_user(self.env, login="ohb_country_rpc_user", groups="base.group_user")
+        user_packs = self.packs.with_user(user)
+        for name, args in (("available", []), ("applied", [user.company_id.id]), ("apply", ["az"])):
+            with self.subTest(method=name), self.assertRaises(AccessError):
+                call_kw(user_packs, name, args, {})

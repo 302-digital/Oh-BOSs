@@ -25,9 +25,32 @@ class OhbCountryPack(models.AbstractModel):
         }
 
     @api.model
-    def _check_access(self):
+    def _ensure_system_user(self):
         if not self.env.is_system():
             raise AccessError(self.env._("Only administrators can manage country packs."))
+
+    @api.model
+    def _resolve_company(self, company):
+        if company is None or company is False:
+            return self.env.company
+        if isinstance(company, list | tuple) and len(company) == 1:
+            company = company[0]
+        if isinstance(company, models.BaseModel) and company._name == "res.company":
+            if len(company) != 1:
+                raise UserError(self.env._("Expected exactly one company."))
+            company = company.id
+        if not isinstance(company, int) or isinstance(company, bool):
+            raise UserError(
+                self.env._("Expected a company id or record, got %(value)r.", value=company)
+            )
+        record = self.env["res.company"].browse(company)
+        if not record.sudo().exists():
+            raise UserError(self.env._("Company %(id)s does not exist.", id=record.id))
+        if record not in self.env.companies:
+            raise AccessError(
+                self.env._("Company %(id)s is not among your allowed companies.", id=record.id)
+            )
+        return record
 
     @api.model
     def _check_descriptor(self, module, descriptor):
@@ -88,7 +111,7 @@ class OhbCountryPack(models.AbstractModel):
 
     @api.model
     def available(self):
-        self._check_access()
+        self._ensure_system_user()
         packs = self._pack_manifests()
         installed = self._installed_modules(packs)
         result = []
@@ -111,7 +134,7 @@ class OhbCountryPack(models.AbstractModel):
 
     @api.model
     def _find_pack(self, country_code):
-        code = (country_code or "").lower()
+        code = country_code.lower()
         matches = [
             (module, descriptor)
             for module, descriptor in self._pack_manifests().items()
@@ -131,8 +154,8 @@ class OhbCountryPack(models.AbstractModel):
 
     @api.model
     def applied(self, company=None):
-        self._check_access()
-        company = company or self.env.company
+        self._ensure_system_user()
+        company = self._resolve_company(company)
         packs = self._pack_manifests()
         installed = self._installed_modules(packs)
         for module, descriptor in packs.items():
@@ -147,8 +170,12 @@ class OhbCountryPack(models.AbstractModel):
 
     @api.model
     def apply(self, country_code, company=None):
-        self._check_access()
-        company = company or self.env.company
+        self._ensure_system_user()
+        if not isinstance(country_code, str):
+            raise UserError(
+                self.env._("Expected a country code string, got %(value)r.", value=country_code)
+            )
+        company = self._resolve_company(company)
         module, descriptor = self._find_pack(country_code)
         country, currency = self._check_descriptor(module, descriptor)
         if module not in self._installed_modules([module]):
