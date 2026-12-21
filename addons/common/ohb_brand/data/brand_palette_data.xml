@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <record id="palette_neutral" model="ohb.brand.palette">
+        <field name="name">Neutral</field>
+        <field name="sequence">1</field>
+        <field name="primary_color">#3d5a80</field>
+        <field name="secondary_color">#e9edf2</field>
+        <field name="background_color">#f4f5f7</field>
+        <field name="text_color">#1f2933</field>
+    </record>
+</odoo>

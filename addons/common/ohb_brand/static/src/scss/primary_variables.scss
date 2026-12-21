@@ -1,0 +1,88 @@
+@function ohb-luma($color) {
+    @return 0.2126 * red($color) + 0.7152 * green($color) + 0.0722 * blue($color);
+}
+
+@function ohb-away-from($color, $from, $amount) {
+    @if ohb-luma($from) > ohb-luma($color) {
+        @return mix(#000000, $color, $amount);
+    }
+    @return mix(#ffffff, $color, $amount);
+}
+
+$ohb-primary-hover: ohb-away-from($ohb-primary, $ohb-on-primary, 12%);
+$ohb-primary-active: ohb-away-from($ohb-primary, $ohb-on-primary, 20%);
+
+$ohb-navbar-bg: if($ohb-navbar-light, $ohb-card, $ohb-primary) !default;
+$ohb-navbar-text: if($ohb-navbar-light, $ohb-ink, $ohb-on-primary) !default;
+$ohb-navbar-hover: if(
+    $ohb-navbar-light,
+    $ohb-secondary,
+    ohb-away-from($ohb-navbar-bg, $ohb-navbar-text, 12%)
+) !default;
+$ohb-navbar-active: if(
+    $ohb-navbar-light,
+    $ohb-active-bg,
+    ohb-away-from($ohb-navbar-bg, $ohb-navbar-text, 20%)
+) !default;
+
+$ohb-font-families: ("Noto Sans", "Noto Sans Georgian", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji");
+
+$o-community-color: $ohb-primary;
+$o-enterprise-color: $ohb-primary;
+$o-enterprise-action-color: $ohb-link;
+$o-brand-odoo: $ohb-primary;
+$o-brand-primary: $ohb-primary;
+$o-brand-lightsecondary: $ohb-secondary;
+$o-action: $ohb-link;
+
+$o-webclient-background-color: $ohb-page;
+$o-view-background-color: $ohb-card;
+$o-main-text-color: $ohb-ink;
+$o-main-headings-color: $ohb-ink;
+$o-main-color-muted: $ohb-muted;
+$o-main-link-color: $ohb-link;
+$o-input-border-required: $ohb-link;
+$o-component-active-color: $ohb-active-text;
+$o-component-active-bg: $ohb-active-bg;
+$o-component-active-border: $ohb-link;
+
+$o-font-family-sans-serif: o-add-unicode-support-font($ohb-font-families);
+$o-headings-font-family: o-add-unicode-support-font($ohb-font-families);
+
+$o-navbar-background: $ohb-navbar-bg;
+$o-navbar-border-bottom: 1px solid $ohb-navbar-hover;
+$o-navbar-entry-color: $ohb-navbar-text;
+$o-navbar-entry-color--hover: $ohb-navbar-text;
+$o-navbar-entry-bg--hover: $ohb-navbar-hover;
+$o-navbar-entry-color--active: $ohb-navbar-text;
+$o-navbar-entry-bg--active: $ohb-navbar-active;
+$o-navbar-brand-color: $ohb-navbar-text;
+
+$o-btns-bs-override: (
+    "primary": (
+        background: $ohb-primary,
+        border: $ohb-primary,
+        color: $ohb-on-primary,
+        hover-background: $ohb-primary-hover,
+        hover-border: $ohb-primary-hover,
+        hover-color: $ohb-on-primary,
+        active-background: $ohb-primary-active,
+        active-border: $ohb-primary-active,
+        active-color: $ohb-on-primary,
+    ),
+    "secondary": (
+        background: $ohb-secondary,
+        border: $ohb-secondary,
+        color: $ohb-ink,
+        hover-background: $ohb-accent,
+        hover-border: $ohb-control-border,
+        hover-color: $ohb-ink,
+        active-background: $ohb-active-bg,
+        active-border: $ohb-link,
+        active-color: $ohb-active-text,
+    ),
+);
+
+$app-menu-text-color: $ohb-ink;
+$app-menu-background-color: $ohb-page;
+$app-menu-item-highlight: $ohb-accent;

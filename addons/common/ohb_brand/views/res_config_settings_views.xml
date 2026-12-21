@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.ohb.brand</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app data-string="Brand" string="Brand" name="ohb_brand" logo="/ohb_brand/static/description/icon.png">
+                    <field name="ohb_brand_company_id" invisible="1" readonly="1"/>
+                    <block title="Shop identity" name="ohb_brand_identity">
+                        <setting id="ohb_brand_name" string="Shop name" help="Shown in the browser tab, dialogs, the login page and the installed app.">
+                            <field name="ohb_brand_name" placeholder="Oh BOSs"/>
+                        </setting>
+                        <setting id="ohb_brand_logo" string="Logo" help="Shown on the login page and, if enabled, in the top bar.">
+                            <field name="ohb_brand_logo" widget="image" class="w-50" options="{'size': [0, 90]}"/>
+                            <div class="mt-2">
+                                <field name="ohb_brand_navbar_logo" class="w-auto me-2"/>
+                                <label for="ohb_brand_navbar_logo" class="o_light_label"/>
+                            </div>
+                        </setting>
+                        <setting id="ohb_brand_icon" string="App icon" help="Square image for the browser tab and the installed app. Empty: the default mark.">
+                            <field name="ohb_brand_icon" widget="image" class="w-25" options="{'size': [0, 90]}"/>
+                        </setting>
+                    </block>
+                    <block title="Colours" name="ohb_brand_colours">
+                        <setting id="ohb_brand_preset" string="Preset" help="Fill the four colours from a preset, then save.">
+                            <field name="ohb_brand_palette_id" options="{'no_create': True, 'no_open': True}"/>
+                            <div class="mt-2">
+                                <button name="action_ohb_brand_reset" type="object" string="Reset to default" icon="oi-arrow-right" class="btn-link"/>
+                            </div>
+                        </setting>
+                        <setting id="ohb_brand_seed_colours" string="Colours" help="Text and link shades are derived from these and adjusted to stay readable.">
+                            <div class="row">
+                                <label for="ohb_brand_primary" class="col-6 o_light_label"/>
+                                <field name="ohb_brand_primary" widget="color" class="col-6"/>
+                                <label for="ohb_brand_secondary" class="col-6 o_light_label"/>
+                                <field name="ohb_brand_secondary" widget="color" class="col-6"/>
+                                <label for="ohb_brand_background" class="col-6 o_light_label"/>
+                                <field name="ohb_brand_background" widget="color" class="col-6"/>
+                                <label for="ohb_brand_text" class="col-6 o_light_label"/>
+                                <field name="ohb_brand_text" widget="color" class="col-6"/>
+                            </div>
+                            <div class="alert alert-warning mt-2 mb-0" role="status" invisible="not ohb_brand_contrast_warnings">
+                                <field name="ohb_brand_contrast_warnings" class="text-wrap"/>
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

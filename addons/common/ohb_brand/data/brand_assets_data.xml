@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="brand_scss_attachment" model="ir.attachment">
+            <field name="name">brand.scss</field>
+            <field name="type">binary</field>
+            <field name="mimetype">text/scss</field>
+            <field name="url">/_custom/ohb_brand/brand.scss</field>
+            <field name="datas">Cg==</field>
+        </record>
+        <record id="brand_scss_asset" model="ir.asset">
+            <field name="name">Brand palette (generated)</field>
+            <field name="bundle">web._assets_primary_variables</field>
+            <field name="directive">after</field>
+            <field name="target">ohb_brand/static/src/scss/palette.scss</field>
+            <field name="path">/_custom/ohb_brand/brand.scss</field>
+        </record>
+    </data>
+    <function model="res.company" name="_ohb_brand_refresh_assets"/>
+</odoo>
