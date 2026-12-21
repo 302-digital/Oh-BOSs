@@ -29,22 +29,35 @@ currency or language record does not exist, or when the timezone is unknown.
 
 ## API
 
-Model `ohb.country.pack` (abstract), callable by system administrators only (`AccessError`
-otherwise).
+Model `ohb.country.pack` (abstract). Every public method requires a system administrator
+(`AccessError` otherwise). The model grants read access to `base.group_system` only, so generic
+checks such as `check_access("read")` and `has_access("read")` agree with that rule.
 
 ```python
 env["ohb.country.pack"].available()
-# list of dicts sorted by country name, one per pack on the addons path, installed or not:
+# list of plain dicts sorted by country name, one per pack on the addons path, installed or not:
 # {"module": "ohb_country_az", "country_code": "az", "country_id": <res.country id>,
 #  "country_name": "Azerbaijan", "currency": "AZN", "language": "az_AZ",
 #  "timezone": "Asia/Baku", "phone_code": 994, "installed": True}
 
 env["ohb.country.pack"].apply("az", company=None)
-# company defaults to env.company; the pack module must be installed. Returns True.
+# the pack module must be installed. Returns True.
 
 env["ohb.country.pack"].applied(company=None)
 # country code of the installed pack whose country and chart match the company, or False
 ```
+
+`country_code` must be a string. `company` may be `None` or `False` (the current company,
+`env.company`), a single `res.company` record, a company id, or a one-element list of an id.
+Anything else, or an id that does not exist, raises `UserError`. The company must be among the
+caller's allowed companies (`env.companies`, from `allowed_company_ids` in the context), else
+`AccessError`.
+
+All three methods are callable over RPC and return JSON-serialisable values. A wizard in the
+web client calls them through the ORM service, for example
+`orm.call("ohb.country.pack", "apply", ["az", companyId])`; the client sends the user's
+allowed companies in the context. Server-side code that has just installed the pack module
+calls `apply()` in a fresh environment after the registry reload.
 
 `apply()` performs these steps in order:
 
