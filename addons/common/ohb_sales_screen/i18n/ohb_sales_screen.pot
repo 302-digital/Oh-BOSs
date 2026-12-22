@@ -28,6 +28,13 @@ msgid "7 days"
 msgstr ""
 
 #. module: ohb_sales_screen
+#. odoo-python
+#. documents is a list such as "3 orders, 1 open cart"; currency and company_currency are currency codes.
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "Amounts do not include %(documents)s in %(currency)s: no exchange rate to %(company_currency)s is set."
+msgstr ""
+
+#. module: ohb_sales_screen
 #. odoo-javascript
 #: code:addons/ohb_sales_screen/static/src/sales_screen/sales_screen.xml:0
 msgid "Average"
@@ -192,6 +199,27 @@ msgstr ""
 #. odoo-python
 #: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
 msgid "You are not allowed to open the sales screen."
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-python
+#. Plural forms: write "category {text}" for every CLDR plural category of your language (zero, one, two, few, many, other); "other" is required, # is replaced by the number.
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "one {# cart without exchange rate} other {# carts without exchange rate}"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-python
+#. Plural forms: write "category {text}" for every CLDR plural category of your language (zero, one, two, few, many, other); "other" is required, # is replaced by the number.
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "one {# open cart} other {# open carts}"
+msgstr ""
+
+#. module: ohb_sales_screen
+#. odoo-python
+#. Plural forms: write "category {text}" for every CLDR plural category of your language (zero, one, two, few, many, other); "other" is required, # is replaced by the number.
+#: code:addons/ohb_sales_screen/models/ohb_sales_screen.py:0
+msgid "one {# order without exchange rate} other {# orders without exchange rate}"
 msgstr ""
 
 #. module: ohb_sales_screen

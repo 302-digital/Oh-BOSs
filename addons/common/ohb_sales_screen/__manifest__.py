@@ -1,7 +1,7 @@
 {
     "name": "Oh BOSs Sales Screen",
     "summary": "Phone-first sales screen for the shop owner",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.0.1",
     "category": "Sales/Sales",
     "license": "LGPL-3",
     "author": "Oh BOSs contributors",

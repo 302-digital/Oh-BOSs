@@ -6,7 +6,7 @@ from odoo.tests import freeze_time, tagged
 from odoo.tools.translate import code_translations
 
 from ..models.ohb_sales_screen import ORDER_COUNT, PLURAL_FORM
-from .common import MANAGER_GROUPS, SalesScreenCase
+from .common import ALL_CONVERTED, MANAGER_GROUPS, SalesScreenCase
 
 NOW = "2026-12-15 08:00:00"
 RU_ONE = "\u0437\u0430\u043a\u0430\u0437"
@@ -21,6 +21,7 @@ TOP_KEYS = {
     "revenue",
     "orders",
     "carts",
+    "unconverted",
     "top_products",
     "sources",
     "funnel",
@@ -67,9 +68,24 @@ class TestFigures(SalesScreenCase):
         self.assertEqual(
             data["revenue"],
             {
-                "today": {"amount": 20.0, "order_count": 1, "order_count_label": "1 order"},
-                "7d": {"amount": 110.0, "order_count": 3, "order_count_label": "3 orders"},
-                "30d": {"amount": 470.0, "order_count": 5, "order_count_label": "5 orders"},
+                "today": {
+                    "amount": 20.0,
+                    "order_count": 1,
+                    "order_count_label": "1 order",
+                    **ALL_CONVERTED,
+                },
+                "7d": {
+                    "amount": 110.0,
+                    "order_count": 3,
+                    "order_count_label": "3 orders",
+                    **ALL_CONVERTED,
+                },
+                "30d": {
+                    "amount": 470.0,
+                    "order_count": 5,
+                    "order_count_label": "5 orders",
+                    **ALL_CONVERTED,
+                },
             },
         )
         self.env["res.lang"]._activate_lang("ru_RU")
@@ -177,7 +193,7 @@ class TestFigures(SalesScreenCase):
         )
         self.assertEqual(
             data["revenue"]["30d"],
-            {"amount": 25.0, "order_count": 2, "order_count_label": "2 orders"},
+            {"amount": 25.0, "order_count": 2, "order_count_label": "2 orders", **ALL_CONVERTED},
         )
         self.assertEqual(data["orders"]["revenue"], 25.0)
         self.assertEqual(data["orders"]["average"], 12.5)
@@ -206,7 +222,7 @@ class TestFigures(SalesScreenCase):
         data = self._figures("30d")
         self.assertEqual(
             data["revenue"]["30d"],
-            {"amount": 30.0, "order_count": 1, "order_count_label": "1 order"},
+            {"amount": 30.0, "order_count": 1, "order_count_label": "1 order", **ALL_CONVERTED},
         )
         self.assertEqual(
             data["orders"],
@@ -215,6 +231,7 @@ class TestFigures(SalesScreenCase):
                 "revenue": 30.0,
                 "average": 30.0,
                 "domain": data["orders"]["domain"],
+                **ALL_CONVERTED,
             },
         )
         self.assertEqual(self._search("sale.order", data["orders"]["domain"]), sold)
@@ -413,13 +430,14 @@ class TestFigures(SalesScreenCase):
         self.assertEqual(set(data), TOP_KEYS)
         self.assertEqual(data["version"], 1)
         self.assertEqual(data["company"], {"id": company.id, "name": "Screen Empty Shop"})
-        zero = {"amount": 0.0, "order_count": 0, "order_count_label": "0 orders"}
+        zero = {"amount": 0.0, "order_count": 0, "order_count_label": "0 orders", **ALL_CONVERTED}
         self.assertEqual(data["revenue"], {"today": zero, "7d": zero, "30d": zero})
         self.assertEqual(
             (data["orders"]["count"], data["orders"]["revenue"], data["orders"]["average"]),
             (0, 0.0, 0.0),
         )
         self.assertEqual((data["carts"]["count"], data["carts"]["amount"]), (0, 0.0))
+        self.assertEqual(data["unconverted"], {"order_count": 0, "cart_count": 0, "currencies": []})
         self.assertEqual(data["top_products"], [])
         self.assertEqual(data["sources"], [])
         self.assertEqual(data["funnel"], {"available": False, "steps": []})

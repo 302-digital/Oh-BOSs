@@ -2,6 +2,7 @@ from odoo import Command
 from odoo.tests import TransactionCase, new_test_user
 
 MANAGER_GROUPS = "base.group_user,sales_team.group_sale_manager"
+ALL_CONVERTED = {"unconverted_count": 0, "unconverted_count_label": ""}
 
 
 class SalesScreenCase(TransactionCase):
