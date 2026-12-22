@@ -1,7 +1,7 @@
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import tagged
 
-from .common import MANAGER_GROUPS, SalesScreenCase
+from .common import ALL_CONVERTED, MANAGER_GROUPS, SalesScreenCase
 
 
 @tagged("post_install", "-at_install")
@@ -68,7 +68,7 @@ class TestAccess(SalesScreenCase):
         self.assertEqual(data["company"]["id"], self.company.id)
         self.assertEqual(
             data["revenue"]["30d"],
-            {"amount": 10.0, "order_count": 1, "order_count_label": "1 order"},
+            {"amount": 10.0, "order_count": 1, "order_count_label": "1 order", **ALL_CONVERTED},
         )
         self.assertEqual((data["carts"]["count"], data["carts"]["amount"]), (0, 0.0))
         self.assertEqual([row["product_id"] for row in data["top_products"]], [product.id])
@@ -85,7 +85,7 @@ class TestAccess(SalesScreenCase):
         self.assertEqual(second["company"]["id"], self.other_company.id)
         self.assertEqual(
             second["revenue"]["30d"],
-            {"amount": 1000.0, "order_count": 1, "order_count_label": "1 order"},
+            {"amount": 1000.0, "order_count": 1, "order_count_label": "1 order", **ALL_CONVERTED},
         )
 
         with self.assertRaises(AccessError):

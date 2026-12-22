@@ -27,6 +27,12 @@
                             <span class="o_ohb_ss_range" t-esc="periodText"/>
                         </div>
 
+                        <div t-if="d.unconverted.currencies.length"
+                             class="alert alert-warning o_ohb_ss_unconverted" role="alert">
+                            <p t-foreach="d.unconverted.currencies" t-as="row" t-key="row.currency"
+                               class="mb-0" t-esc="row.label"/>
+                        </div>
+
                         <div class="o_ohb_ss_tiles" role="group" aria-label="Period">
                             <t t-foreach="periods" t-as="p" t-key="p.key">
                                 <button type="button" class="o_ohb_ss_card o_ohb_ss_tile"
@@ -36,6 +42,8 @@
                                     <span class="o_ohb_ss_label" t-esc="p.label"/>
                                     <span class="o_ohb_ss_amount" t-esc="money(d.revenue[p.key].amount)"/>
                                     <span class="o_ohb_ss_sub" t-esc="d.revenue[p.key].order_count_label"/>
+                                    <span t-if="d.revenue[p.key].unconverted_count" class="o_ohb_ss_sub o_ohb_ss_partial"
+                                          t-esc="d.revenue[p.key].unconverted_count_label"/>
                                 </button>
                             </t>
                         </div>
@@ -48,12 +56,16 @@
                                 <span class="o_ohb_ss_sub">
                                     Average <t t-esc="money(d.orders.average)"/>
                                 </span>
+                                <span t-if="d.orders.unconverted_count" class="o_ohb_ss_sub o_ohb_ss_partial"
+                                      t-esc="d.orders.unconverted_count_label"/>
                             </button>
                             <button type="button" class="o_ohb_ss_card o_ohb_ss_kpi"
                                     t-on-click="() => this.openOrders(labels.carts, d.carts.domain)">
                                 <span class="o_ohb_ss_label">Open carts</span>
                                 <span class="o_ohb_ss_value" t-esc="d.carts.count"/>
                                 <span class="o_ohb_ss_sub" t-esc="money(d.carts.amount)"/>
+                                <span t-if="d.carts.unconverted_count" class="o_ohb_ss_sub o_ohb_ss_partial"
+                                      t-esc="d.carts.unconverted_count_label"/>
                             </button>
                         </div>
 
@@ -69,6 +81,8 @@
                                         <span class="text-muted"><t t-esc="quantity(row.qty)"/> <t t-esc="row.uom"/></span>
                                         <b t-esc="money(row.revenue)"/>
                                     </span>
+                                    <span t-if="row.unconverted_count" class="o_ohb_ss_sub o_ohb_ss_partial"
+                                          t-esc="row.unconverted_count_label"/>
                                 </button>
                             </section>
 
@@ -83,6 +97,8 @@
                                         <span class="text-muted" t-esc="row.count"/>
                                         <b t-esc="money(row.revenue)"/>
                                     </span>
+                                    <span t-if="row.unconverted_count" class="o_ohb_ss_sub o_ohb_ss_partial"
+                                          t-esc="row.unconverted_count_label"/>
                                 </button>
                             </section>
 

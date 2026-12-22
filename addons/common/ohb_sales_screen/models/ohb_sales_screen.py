@@ -17,6 +17,11 @@ TOP_PRODUCTS_LIMIT = 8
 STOCK_ROWS_LIMIT = 100
 FUNNEL_KEYS = ("dialogs", "leads", "carts", "orders")
 ORDER_COUNT = _lt("one {# order} other {# orders}")
+CART_COUNT = _lt("one {# open cart} other {# open carts}")
+UNCONVERTED_ORDERS = _lt(
+    "one {# order without exchange rate} other {# orders without exchange rate}"
+)
+UNCONVERTED_CARTS = _lt("one {# cart without exchange rate} other {# carts without exchange rate}")
 PLURAL_FORM = re.compile(r"(\w+)\s*\{([^{}]*)\}")
 
 
@@ -94,30 +99,30 @@ class OhbSalesScreen(models.AbstractModel):
                 "date_order",
                 "amount_total",
                 "currency_id",
-                "currency_rate",
                 "source_id",
                 "opportunity_id",
             ],
         )
-        amounts = {order.id: self._company_amount(order, currency) for order in window}
-
-        revenue = {}
-        for key, bucket_start in starts.items():
-            bucket = window.filtered(lambda o, s=bucket_start: o.date_order >= s)
-            revenue[key] = {
-                "amount": currency.round(sum(amounts[o.id] for o in bucket)),
-                "order_count": len(bucket),
-                "order_count_label": self._plural_text(len(bucket), ORDER_COUNT),
-            }
-        orders = window.filtered(lambda o: o.date_order >= start)
-        orders_amount = currency.round(sum(amounts[o.id] for o in orders))
-
         carts_domain = (
             company_domain
             + [("state", "in", CART_STATES), ("order_line", "!=", False)]
             + [("partner_id", "not in", self._public_partner_ids())]
         )
-        carts = Order.search_fetch(carts_domain, ["amount_total", "currency_id", "currency_rate"])
+        carts = Order.search_fetch(carts_domain, ["date_order", "amount_total", "currency_id"])
+        rates = self._conversion_rates(window | carts, company)
+
+        revenue = {}
+        for key, bucket_start in starts.items():
+            bucket = window.filtered(lambda o, s=bucket_start: o.date_order >= s)
+            revenue[key] = {
+                "amount": self._converted_total(bucket, rates, currency),
+                "order_count": len(bucket),
+                "order_count_label": self._plural_text(len(bucket), ORDER_COUNT),
+                **self._unconverted_count(bucket, rates, UNCONVERTED_ORDERS),
+            }
+        orders = window.filtered(lambda o: o.date_order >= start)
+        orders_amount = self._converted_total(orders, rates, currency)
+        converted_count = sum(o.id in rates for o in orders)
 
         return {
             "version": RESULT_VERSION,
@@ -140,16 +145,21 @@ class OhbSalesScreen(models.AbstractModel):
             "orders": {
                 "count": len(orders),
                 "revenue": orders_amount,
-                "average": currency.round(orders_amount / len(orders)) if orders else 0.0,
+                "average": (
+                    currency.round(orders_amount / converted_count) if converted_count else 0.0
+                ),
                 "domain": orders_domain,
+                **self._unconverted_count(orders, rates, UNCONVERTED_ORDERS),
             },
             "carts": {
                 "count": len(carts),
-                "amount": currency.round(sum(self._company_amount(o, currency) for o in carts)),
+                "amount": self._converted_total(carts, rates, currency),
                 "domain": carts_domain,
+                **self._unconverted_count(carts, rates, UNCONVERTED_CARTS),
             },
-            "top_products": self._top_products(orders, amounts, orders_domain, currency),
-            "sources": self._sources(orders, amounts, orders_domain, currency),
+            "unconverted": self._unconverted(orders, carts, rates, currency),
+            "top_products": self._top_products(orders, rates, orders_domain, currency),
+            "sources": self._sources(orders, rates, orders_domain, currency),
             "funnel": self._funnel(company, start, end, sold_domain),
             "stock": self._stock(company),
         }
@@ -176,10 +186,70 @@ class OhbSalesScreen(models.AbstractModel):
         return str(count)
 
     @api.model
-    def _company_amount(self, order, currency):
-        if order.currency_id == currency or not order.currency_rate:
-            return order.amount_total
-        return order.amount_total / order.currency_rate
+    def _conversion_rates(self, orders, company):
+        target = company.currency_id
+        convertible = target
+        foreign = orders.currency_id - target
+        if foreign:
+            groups = self.env["res.currency.rate"]._read_group(
+                [
+                    ("currency_id", "in", foreign.ids),
+                    ("company_id", "in", (False, company.root_id.id)),
+                    ("rate", ">", 0),
+                ],
+                ["currency_id"],
+            )
+            convertible = convertible.union(*(currency for (currency,) in groups))
+        rates = {}
+        by_rate = orders.grouped(lambda o: (o.currency_id, o.date_order.date()))
+        for (currency, date), group in by_rate.items():
+            if currency in convertible:
+                rate = currency._convert(1.0, target, company, date, round=False)
+                rates.update(dict.fromkeys(group.ids, rate))
+        return rates
+
+    @api.model
+    def _converted_total(self, orders, rates, currency):
+        return currency.round(sum(o.amount_total * rates.get(o.id, 0.0) for o in orders))
+
+    @api.model
+    def _unconverted_count(self, orders, rates, term):
+        count = sum(o.id not in rates for o in orders)
+        return {
+            "unconverted_count": count,
+            "unconverted_count_label": self._plural_text(count, term) if count else "",
+        }
+
+    @api.model
+    def _unconverted(self, orders, carts, rates, currency):
+        orders = orders.filtered(lambda o: o.id not in rates)
+        carts = carts.filtered(lambda o: o.id not in rates)
+        rows = []
+        for foreign, group in (orders | carts).grouped("currency_id").items():
+            order_count = len(group & orders)
+            cart_count = len(group & carts)
+            documents = [
+                self._plural_text(count, term)
+                for count, term in ((order_count, ORDER_COUNT), (cart_count, CART_COUNT))
+                if count
+            ]
+            rows.append(
+                {
+                    "currency": foreign.name,
+                    "order_count": order_count,
+                    "cart_count": cart_count,
+                    "amount": foreign.round(sum(group.mapped("amount_total"))),
+                    "label": self.env._(
+                        "Amounts do not include %(documents)s in %(currency)s: "
+                        "no exchange rate to %(company_currency)s is set.",
+                        documents=", ".join(documents),
+                        currency=foreign.name,
+                        company_currency=currency.name,
+                    ),
+                }
+            )
+        rows.sort(key=lambda r: r["currency"])
+        return {"order_count": len(orders), "cart_count": len(carts), "currencies": rows}
 
     @api.model
     def _public_partner_ids(self):
@@ -191,10 +261,9 @@ class OhbSalesScreen(models.AbstractModel):
         return users.filtered(lambda u: u.has_group("base.group_public")).partner_id.ids
 
     @api.model
-    def _top_products(self, orders, amounts, orders_domain, currency):
+    def _top_products(self, orders, rates, orders_domain, currency):
         if not orders:
             return []
-        rates = {o.id: amounts[o.id] / o.amount_total if o.amount_total else 1.0 for o in orders}
         groups = self.env["sale.order.line"]._read_group(
             [
                 ("order_id", "in", orders.ids),
@@ -206,10 +275,12 @@ class OhbSalesScreen(models.AbstractModel):
             ["product_uom_qty:sum", "price_total:sum"],
         )
         totals = defaultdict(lambda: [0.0, 0.0])
+        product_orders = defaultdict(set)
         for order, product, uom, qty, price_total in groups:
             row = totals[product]
             row[0] += uom._compute_quantity(qty, product.uom_id) if uom else qty
-            row[1] += price_total * rates[order.id]
+            row[1] += price_total * rates.get(order.id, 0.0)
+            product_orders[product].add(order.id)
         ranked = sorted(
             totals.items(), key=lambda item: (-item[1][1], -item[1][0], item[0].display_name)
         )
@@ -221,19 +292,18 @@ class OhbSalesScreen(models.AbstractModel):
                 "uom": product.uom_id.name,
                 "revenue": currency.round(amount),
                 "domain": orders_domain + [("order_line.product_id", "=", product.id)],
+                **self._unconverted_count(
+                    orders.browse(product_orders[product]), rates, UNCONVERTED_ORDERS
+                ),
             }
             for product, (qty, amount) in ranked[:TOP_PRODUCTS_LIMIT]
         ]
 
     @api.model
-    def _sources(self, orders, amounts, orders_domain, currency):
-        totals = defaultdict(lambda: [0, 0.0])
-        for order in orders:
-            row = totals[order.source_id or order.opportunity_id.source_id]
-            row[0] += 1
-            row[1] += amounts[order.id]
+    def _sources(self, orders, rates, orders_domain, currency):
+        by_source = orders.grouped(lambda o: o.source_id or o.opportunity_id.source_id)
         rows = []
-        for source, (count, amount) in totals.items():
+        for source, group in by_source.items():
             if source:
                 domain = orders_domain + [
                     "|",
@@ -253,9 +323,10 @@ class OhbSalesScreen(models.AbstractModel):
                 {
                     "source_id": source.id,
                     "name": source.name if source else self.env._("No source"),
-                    "count": count,
-                    "revenue": currency.round(amount),
+                    "count": len(group),
+                    "revenue": self._converted_total(group, rates, currency),
                     "domain": domain,
+                    **self._unconverted_count(group, rates, UNCONVERTED_ORDERS),
                 }
             )
         rows.sort(key=lambda r: (-r["count"], -r["revenue"], r["name"]))
